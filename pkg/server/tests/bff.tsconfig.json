@@ -1,0 +1,24 @@
+{
+  "extends": "../../client/tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@/*": ["../../client/*"],
+      "next/*": ["../../client/node_modules/next/*"]
+    }
+  },
+  "include": [
+    "bff*.test.ts",
+    "../../client/next-env.d.ts",
+    "../../client/lib/auth/**/*.ts",
+    "../../client/services/auth.ts",
+    "../../client/proxy.ts",
+    "../../client/app/(api)/auth/**/*.ts",
+    "../../client/app/(api)/[...path]/route.ts",
+    "../../client/app/(api)/resource/**/*.ts",
+    "../../client/app/(api)/media/**/*.ts",
+    "../../client/app/(api)/notification/**/*.ts",
+    "../../client/app/(api)/discovery/**/*.ts"
+  ],
+  "exclude": []
+}

@@ -1,21 +1,69 @@
 {
-  "name": "video-streaming-platform",
-  "version": "0.0.2",
+  "name": "@gorth-com/video-streaming-platform",
+  "version": "0.0.1",
   "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.4",
   "scripts": {
-    "build": "turbo build",
-    "dev": "turbo dev",
-    "lint": "turbo lint",
-    "format": "turbo format",
-    "typecheck": "turbo typecheck"
+    "prettier": "prettier . --write",
+    "dev": "next dev --port 3031",
+    "build": "next build",
+    "start": "next start --port 3031",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:cloud": "bun scripts/test-cloud.mjs",
+    "db:migrate-video": "bun scripts/migrate-video.mjs",
+    "db:seed-video": "bun scripts/seed-video.mjs",
+    "db:generate": "drizzle-kit generate",
+    "db:push": "drizzle-kit push",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio",
+    "db:migrate-auth": "bun scripts/migrate-better-auth.mjs"
+  },
+  "dependencies": {
+    "@gorth-com/primitive": "^0.0.0-alpha.12",
+    "@gorth-com/principle": "0.0.0-alpha.12",
+    "@gorth-com/structure": "0.0.0-alpha.12",
+    "@hono/vercel": "^1.0.1",
+    "@vercel/otel": "^2.3.0",
+    "@vercel/queue": "0.11.0",
+    "@videojs/hlsjs-video": "^10.6.0",
+    "@videojs/react": "^10.6.0",
+    "better-auth": "^1.7.27",
+    "drizzle-orm": "1.0.0-rc.4",
+    "hono": "^4.13.21",
+    "next": "16.4.6",
+    "next-themes": "^0.4.6",
+    "postgres": "^4.1.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
-    "prettier": "^3.8.1",
-    "turbo": "^2.8.20",
-    "typescript": "5.9.3"
+    "@next/env": "16.4.6",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "drizzle-kit": "1.0.0-rc.4",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.4.6",
+    "postcss": "^8.5.33",
+    "prettier": "^3.10.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.1"
   },
-  "packageManager": "pnpm@10.33.2",
-  "engines": {
-    "node": ">=24"
+  "bun": {
+    "onlyBuiltDependencies": [
+      "@gorth-com/primitive",
+      "@gorth-com/principle",
+      "@gorth-com/structure",
+      "esbuild",
+      "sharp",
+      "unrs-resolver"
+    ]
   }
 }
