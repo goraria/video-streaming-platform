@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreateShort as createShortServices,
   rawDeleteShort as deleteShortServices,
@@ -13,7 +12,7 @@ import {
   resolveActor,
 } from "@/utils/controller"
 
-export async function actListShorts(context: Context<ApiEnv>) {
+export async function actListShorts(context: Event) {
   try {
     return context.json(
       await listShortsServices(await resolveActor(context), {
@@ -27,7 +26,7 @@ export async function actListShorts(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetShort(context: Context<ApiEnv>) {
+export async function actGetShort(context: Event) {
   try {
     return context.json(
       {
@@ -43,7 +42,7 @@ export async function actGetShort(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreateShort(context: Context<ApiEnv>) {
+export async function actCreateShort(context: Event) {
   try {
     return context.json(
       {
@@ -59,7 +58,7 @@ export async function actCreateShort(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdateShort(context: Context<ApiEnv>) {
+export async function actUpdateShort(context: Event) {
   try {
     return context.json(
       {
@@ -76,7 +75,7 @@ export async function actUpdateShort(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeleteShort(context: Context<ApiEnv>) {
+export async function actDeleteShort(context: Event) {
   try {
     return context.json(
       {

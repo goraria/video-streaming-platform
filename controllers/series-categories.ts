@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreateSeriesCategory as createSeriesCategoryServices,
   rawDeleteSeriesCategory as deleteSeriesCategoryServices,
@@ -13,7 +12,7 @@ import {
   resolveActor,
 } from "@/utils/controller"
 
-export async function actListSeriesCategories(context: Context<ApiEnv>) {
+export async function actListSeriesCategories(context: Event) {
   try {
     return context.json(
       await listSeriesCategoriesServices(await resolveActor(context), {
@@ -27,7 +26,7 @@ export async function actListSeriesCategories(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetSeriesCategory(context: Context<ApiEnv>) {
+export async function actGetSeriesCategory(context: Event) {
   try {
     return context.json(
       {
@@ -43,7 +42,7 @@ export async function actGetSeriesCategory(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreateSeriesCategory(context: Context<ApiEnv>) {
+export async function actCreateSeriesCategory(context: Event) {
   try {
     return context.json(
       {
@@ -59,7 +58,7 @@ export async function actCreateSeriesCategory(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdateSeriesCategory(context: Context<ApiEnv>) {
+export async function actUpdateSeriesCategory(context: Event) {
   try {
     return context.json(
       {
@@ -76,7 +75,7 @@ export async function actUpdateSeriesCategory(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeleteSeriesCategory(context: Context<ApiEnv>) {
+export async function actDeleteSeriesCategory(context: Event) {
   try {
     return context.json(
       {

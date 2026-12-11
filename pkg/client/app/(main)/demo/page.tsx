@@ -24,10 +24,7 @@ const initialBody = {
   // enabled: true,
 }
 
-const initialHeaders = {
-  "x-demo-client": "demo-page",
-  "x-demo-feature": "endpoint",
-}
+const initialHeaders = {}
 
 const initialTimeout = 10000
 

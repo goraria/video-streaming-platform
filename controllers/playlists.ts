@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreatePlaylist as createPlaylistServices,
   rawDeletePlaylist as deletePlaylistServices,
@@ -13,7 +12,7 @@ import {
   resolveActor,
 } from "@/utils/controller"
 
-export async function actListPlaylists(context: Context<ApiEnv>) {
+export async function actListPlaylists(context: Event) {
   try {
     return context.json(
       await listPlaylistsServices(await resolveActor(context), {
@@ -27,7 +26,7 @@ export async function actListPlaylists(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetPlaylist(context: Context<ApiEnv>) {
+export async function actGetPlaylist(context: Event) {
   try {
     return context.json(
       {
@@ -43,7 +42,7 @@ export async function actGetPlaylist(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreatePlaylist(context: Context<ApiEnv>) {
+export async function actCreatePlaylist(context: Event) {
   try {
     return context.json(
       {
@@ -59,7 +58,7 @@ export async function actCreatePlaylist(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdatePlaylist(context: Context<ApiEnv>) {
+export async function actUpdatePlaylist(context: Event) {
   try {
     return context.json(
       {
@@ -76,7 +75,7 @@ export async function actUpdatePlaylist(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeletePlaylist(context: Context<ApiEnv>) {
+export async function actDeletePlaylist(context: Event) {
   try {
     return context.json(
       {

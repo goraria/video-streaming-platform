@@ -33,6 +33,7 @@ export function MediaCard({
       >
         <Image
           src={item.video.thumbnail}
+          unoptimized={item.video.thumbnail.startsWith("https://")}
           alt={item.video.title}
           fill
           className="object-cover transition duration-500 group-hover/card:scale-105"

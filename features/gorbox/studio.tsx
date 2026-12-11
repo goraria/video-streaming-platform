@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from "@gorth-com/primitive/cores/tanstack/query"
 import { Button } from "@gorth-com/primitive/custom/button"
-import { Input } from "@gorth-com/primitive/default/input"
+import { StudioEditorForm } from "@/components/form/studio-editor"
 import {
   Card,
   CardHeader,
@@ -19,7 +19,7 @@ import {
   type StudioChannel,
   type StudioVideo,
 } from "@/queries/gorbox"
-import { caller } from "@/utils/caller"
+import { fetcher } from "@/utils/fetcher"
 import { uploadGorboxVideo } from "@/queries/gorbox-upload"
 import { useAuth } from "@/hooks/use-auth"
 import { StudioCollections } from "@/features/gorbox/studio-collection"
@@ -45,7 +45,7 @@ export function VideoStudio() {
   const buckets = useQuery({
     queryKey: ["gorbox", auth.account?.id, "bucket"],
     queryFn: () =>
-      caller<Array<{ bucketName: string; name: string; visibility: string }>>({
+      fetcher<Array<{ bucketName: string; name: string; visibility: string }>>({
         url: "/media/bucket",
         toast: false,
       }),
@@ -102,28 +102,23 @@ export function VideoStudio() {
           <CardTitle>Channel</CardTitle>
         </CardHeader>
         <CardContent>
-          <form
-            className="flex flex-wrap gap-3"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const f = new FormData(e.currentTarget)
-              void action(() =>
+          <StudioEditorForm
+            kind="channel"
+            fields={[
+              { name: "name", label: "Channel name", required: true },
+              { name: "handle", label: "Channel handle", required: true },
+            ]}
+            submitLabel="Create channel"
+            disabled={busy}
+            onSubmit={async (f) => {
+              await action(() =>
                 gorboxRequest("/studio/channel", "POST", {
                   name: f.get("name"),
                   handle: f.get("handle"),
                 })
               )
             }}
-          >
-            <Input name="name" placeholder="Channel name" required />
-            <Input
-              name="handle"
-              placeholder="channel-handle"
-              pattern="[a-z0-9][a-z0-9-]{2,49}"
-              required
-            />
-            <Button disabled={busy}>Create channel</Button>
-          </form>
+          />
         </CardContent>
       </Card>
       {(q.data?.channels.length ?? 0) > 0 && (
@@ -132,12 +127,30 @@ export function VideoStudio() {
             <CardTitle>Create draft</CardTitle>
           </CardHeader>
           <CardContent>
-            <form
-              className="flex flex-wrap gap-3"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const f = new FormData(e.currentTarget)
-                void action(() =>
+            <StudioEditorForm
+              kind="draft"
+              fields={[
+                {
+                  name: "channel",
+                  label: "Channel",
+                  options: (q.data?.channels ?? []).map((channel) => ({
+                    value: channel.id,
+                    label: channel.name,
+                  })),
+                },
+                { name: "title", label: "Video title", required: true },
+                {
+                  name: "type",
+                  label: "Content type",
+                  options: ["video", "short", "movie", "episode"].map(
+                    (value) => ({ value, label: value })
+                  ),
+                },
+              ]}
+              submitLabel="Create draft"
+              disabled={busy}
+              onSubmit={async (f) => {
+                await action(() =>
                   gorboxRequest("/studio/video", "POST", {
                     channelId: f.get("channel"),
                     title: f.get("title"),
@@ -145,30 +158,7 @@ export function VideoStudio() {
                   })
                 )
               }}
-            >
-              <select
-                aria-label="Channel"
-                name="channel"
-                className="rounded-md border bg-background p-2"
-              >
-                {q.data?.channels.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <Input name="title" placeholder="Video title" required />
-              <select
-                name="type"
-                aria-label="Content type"
-                className="rounded-md border bg-background p-2"
-              >
-                {["video", "short", "movie", "episode"].map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-              <Button disabled={busy}>Create draft</Button>
-            </form>
+            />
           </CardContent>
         </Card>
       )}
@@ -187,12 +177,27 @@ export function VideoStudio() {
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
-            <form
-              className="flex flex-wrap gap-3"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const f = new FormData(e.currentTarget)
-                void action(() =>
+            <StudioEditorForm
+              kind="hls"
+              fields={[
+                {
+                  name: "hlsUrl",
+                  label: "HLS URL",
+                  type: "url",
+                  placeholder: "Leave blank to use saved source",
+                },
+                {
+                  name: "hlsDuration",
+                  label: "Duration in seconds",
+                  type: "number",
+                  initial: String(v.duration || ""),
+                  required: true,
+                },
+              ]}
+              submitLabel="Validate HLS source"
+              disabled={busy || Boolean(v.media_asset_id)}
+              onSubmit={async (f) => {
+                await action(() =>
                   gorboxRequest("/studio/video/" + v.id + "/hls", "POST", {
                     url: String(f.get("hlsUrl") || "") || undefined,
                     duration: Number(f.get("hlsDuration")),
@@ -200,33 +205,21 @@ export function VideoStudio() {
                   })
                 )
               }}
-            >
-              <Input
-                name="hlsUrl"
-                type="url"
-                placeholder="HTTPS .m3u8 URL (blank: use saved source)"
-                aria-label="HLS URL"
-              />
-              <Input
-                name="hlsDuration"
-                type="number"
-                min={1}
-                max={7200}
-                required
-                defaultValue={v.duration || undefined}
-                placeholder="Duration in seconds"
-                aria-label="HLS duration in seconds"
-              />
-              <Button disabled={busy || Boolean(v.media_asset_id)}>
-                Validate HLS source
-              </Button>
-            </form>
-            <form
-              className="flex flex-wrap gap-3"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const f = new FormData(e.currentTarget)
-                void action(() =>
+            />
+            <StudioEditorForm
+              kind="metadata"
+              fields={[
+                { name: "title", label: "Video title", initial: v.title },
+                {
+                  name: "description",
+                  label: "Video description",
+                  initial: v.description ?? "",
+                },
+              ]}
+              submitLabel="Save details"
+              disabled={busy}
+              onSubmit={async (f) => {
+                await action(() =>
                   gorboxRequest("/studio/video/" + v.id, "PATCH", {
                     title: f.get("title"),
                     description: f.get("description"),
@@ -234,27 +227,38 @@ export function VideoStudio() {
                   })
                 )
               }}
-            >
-              <Input
-                name="title"
-                defaultValue={v.title}
-                aria-label="Video title"
-              />
-              <Input
-                name="description"
-                defaultValue={v.description}
-                aria-label="Video description"
-              />
-              <Button disabled={busy}>Save details</Button>
-            </form>
-            <form
-              className="flex flex-wrap gap-3"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const f = new FormData(e.currentTarget),
-                  file = f.get("file")
+            />
+            <StudioEditorForm
+              kind="upload"
+              fields={[
+                {
+                  name: "bucket",
+                  label: "Private storage bucket",
+                  required: true,
+                  options: [
+                    { value: "", label: "Select storage" },
+                    ...(buckets.data ?? [])
+                      .filter((bucket) => bucket.visibility === "private")
+                      .map((bucket) => ({
+                        value: bucket.bucketName,
+                        label: bucket.name,
+                      })),
+                  ],
+                },
+                {
+                  name: "file",
+                  label: "Video file",
+                  type: "file",
+                  accept: "video/mp4,video/webm,video/quicktime",
+                  required: true,
+                },
+              ]}
+              submitLabel="Upload via Media"
+              disabled={busy}
+              onSubmit={async (f) => {
+                const file = f.get("file")
                 if (!(file instanceof File)) return
-                void action(async () => {
+                await action(async () => {
                   const abort = new AbortController()
                   upload.current = abort
                   setUploading(v.id)
@@ -274,30 +278,7 @@ export function VideoStudio() {
                   upload.current = null
                 })
               }}
-            >
-              <select
-                name="bucket"
-                aria-label="Private storage bucket"
-                required
-                className="rounded-md border bg-background p-2"
-              >
-                <option value="">Select storage</option>
-                {buckets.data
-                  ?.filter((b) => b.visibility === "private")
-                  .map((b) => (
-                    <option key={b.bucketName} value={b.bucketName}>
-                      {b.name}
-                    </option>
-                  ))}
-              </select>
-              <Input
-                name="file"
-                type="file"
-                accept="video/mp4,video/webm,video/quicktime"
-                required
-              />
-              <Button disabled={busy}>Upload via Media</Button>
-            </form>
+            />
             {busy && uploading === v.id && (
               <div role="status">
                 Upload {progress}%{" "}
@@ -369,12 +350,20 @@ export function VideoStudio() {
                 Retry processing
               </Button>
             </div>
-            <form
-              className="flex flex-wrap gap-3"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const f = new FormData(e.currentTarget)
-                void action(() =>
+            <StudioEditorForm
+              kind="schedule"
+              fields={[
+                {
+                  name: "at",
+                  label: "Publish at",
+                  type: "datetime-local",
+                  required: true,
+                },
+              ]}
+              submitLabel="Schedule publication"
+              disabled={busy || v.status !== "ready"}
+              onSubmit={async (f) => {
+                await action(() =>
                   gorboxRequest("/studio/video/" + v.id + "/publish", "POST", {
                     visibility: "scheduled",
                     version: v.version,
@@ -382,25 +371,36 @@ export function VideoStudio() {
                   })
                 )
               }}
-            >
-              <Input
-                name="at"
-                type="datetime-local"
-                aria-label="Publish at"
-                required
-              />
-              <Button disabled={busy || v.status !== "ready"}>
-                Schedule publication
-              </Button>
-            </form>
-            <form
-              className="flex flex-wrap gap-3"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const f = new FormData(e.currentTarget),
-                  file = f.get("caption")
+            />
+            <StudioEditorForm
+              kind="captions"
+              fields={[
+                {
+                  name: "language",
+                  label: "Subtitle language",
+                  placeholder: "vi",
+                  required: true,
+                },
+                {
+                  name: "label",
+                  label: "Subtitle label",
+                  placeholder: "Tiếng Việt",
+                  required: true,
+                },
+                {
+                  name: "caption",
+                  label: "Subtitle file",
+                  type: "file",
+                  accept: ".vtt,text/vtt",
+                  required: true,
+                },
+              ]}
+              submitLabel="Save subtitles"
+              disabled={busy}
+              onSubmit={async (f) => {
+                const file = f.get("caption")
                 if (!(file instanceof File)) return
-                void action(async () =>
+                await action(async () =>
                   gorboxRequest("/studio/video/" + v.id + "/caption", "PUT", {
                     language: f.get("language"),
                     label: f.get("label"),
@@ -408,17 +408,7 @@ export function VideoStudio() {
                   })
                 )
               }}
-            >
-              <Input name="language" placeholder="vi" required />
-              <Input name="label" placeholder="Tiếng Việt" required />
-              <Input
-                name="caption"
-                type="file"
-                accept=".vtt,text/vtt"
-                required
-              />
-              <Button disabled={busy}>Save subtitles</Button>
-            </form>
+            />
           </CardContent>
         </Card>
       ))}

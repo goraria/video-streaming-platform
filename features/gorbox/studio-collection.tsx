@@ -1,7 +1,6 @@
 "use client"
 import { useState } from "react"
-import { Button } from "@gorth-com/primitive/custom/button"
-import { Input } from "@gorth-com/primitive/default/input"
+import { StudioEditorForm } from "@/components/form/studio-editor"
 import {
   Card,
   CardHeader,
@@ -24,19 +23,6 @@ export function StudioCollections({
 }) {
   const [series, setSeries] = useState("")
   if (!channels.length) return null
-  const channelSelect = (
-    <select
-      name="channel"
-      aria-label="Channel"
-      className="rounded-md border bg-background p-2"
-    >
-      {channels.map((c) => (
-        <option key={c.id} value={c.id}>
-          {c.name}
-        </option>
-      ))}
-    </select>
-  )
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
@@ -44,12 +30,29 @@ export function StudioCollections({
           <CardTitle>Channel access</CardTitle>
         </CardHeader>
         <CardContent>
-          <form
-            className="space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const f = new FormData(e.currentTarget)
-              void action(() =>
+          <StudioEditorForm
+            kind="access"
+            fields={[
+              {
+                name: "channel",
+                label: "Channel",
+                options: channels.map((channel) => ({
+                  value: channel.id,
+                  label: channel.name,
+                })),
+              },
+              { name: "user", label: "Local user UUID", required: true },
+              {
+                name: "role",
+                label: "Channel role",
+                options: ["viewer", "editor", "admin", "remove"].map(
+                  (value) => ({ value, label: value })
+                ),
+              },
+            ]}
+            submitLabel="Apply access"
+            onSubmit={async (f) => {
+              await action(() =>
                 gorboxRequest(
                   "/studio/channel/" + f.get("channel") + "/member",
                   "PUT",
@@ -60,20 +63,7 @@ export function StudioCollections({
                 )
               )
             }}
-          >
-            {channelSelect}
-            <Input name="user" placeholder="Local user UUID" required />
-            <select
-              name="role"
-              aria-label="Channel role"
-              className="rounded-md border bg-background p-2"
-            >
-              {["viewer", "editor", "admin", "remove"].map((r) => (
-                <option key={r}>{r}</option>
-              ))}
-            </select>
-            <Button>Apply access</Button>
-          </form>
+          />
         </CardContent>
       </Card>
       <Card>
@@ -81,12 +71,22 @@ export function StudioCollections({
           <CardTitle>Series and episode order</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <form
-            className="space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const f = new FormData(e.currentTarget)
-              void action(async () => {
+          <StudioEditorForm
+            kind="series"
+            fields={[
+              {
+                name: "channel",
+                label: "Channel",
+                options: channels.map((channel) => ({
+                  value: channel.id,
+                  label: channel.name,
+                })),
+              },
+              { name: "title", label: "Series title", required: true },
+            ]}
+            submitLabel="Create series"
+            onSubmit={async (f) => {
+              await action(async () => {
                 const s = await gorboxRequest<{ data: { id: string } }>(
                   "/series",
                   "POST",
@@ -95,17 +95,44 @@ export function StudioCollections({
                 setSeries(s.data.id)
               })
             }}
-          >
-            {channelSelect}
-            <Input name="title" placeholder="Series title" required />
-            <Button>Create series</Button>
-          </form>
-          <form
-            className="space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const f = new FormData(e.currentTarget)
-              void action(() =>
+          />
+          <StudioEditorForm
+            key={series}
+            kind="episode"
+            fields={[
+              {
+                name: "series",
+                label: "Series UUID",
+                initial: series,
+                required: true,
+              },
+              {
+                name: "video",
+                label: "Episode video",
+                options: videos.map((video) => ({
+                  value: video.id,
+                  label: video.title,
+                })),
+                required: true,
+              },
+              {
+                name: "season",
+                label: "Season",
+                type: "number",
+                initial: "1",
+                required: true,
+              },
+              {
+                name: "number",
+                label: "Episode",
+                type: "number",
+                initial: "1",
+                required: true,
+              },
+            ]}
+            submitLabel="Set episode order"
+            onSubmit={async (f) => {
+              await action(() =>
                 gorboxRequest(
                   "/series/" + f.get("series") + "/episode",
                   "PUT",
@@ -117,44 +144,7 @@ export function StudioCollections({
                 )
               )
             }}
-          >
-            <Input
-              name="series"
-              value={series}
-              onChange={(e) => setSeries(e.target.value)}
-              placeholder="Series UUID"
-              required
-            />
-            <select
-              name="video"
-              aria-label="Episode video"
-              required
-              className="rounded-md border bg-background p-2"
-            >
-              {videos.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.title}
-                </option>
-              ))}
-            </select>
-            <Input
-              name="season"
-              type="number"
-              min="1"
-              defaultValue="1"
-              aria-label="Season"
-              required
-            />
-            <Input
-              name="number"
-              type="number"
-              min="1"
-              defaultValue="1"
-              aria-label="Episode"
-              required
-            />
-            <Button>Set episode order</Button>
-          </form>
+          />
         </CardContent>
       </Card>
     </div>

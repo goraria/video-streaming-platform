@@ -1,9 +1,14 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { queryDatabase } from "./drizzle-query-fixture";
+import { rawVideoSelection } from "./video-selection-fixture";
 const state = vi.hoisted(() => ({access:vi.fn(),rows:vi.fn(),execute:vi.fn(),probe:vi.fn()}));
-vi.mock("@/utils/environment", () => ({hlsOrigins:["https://cdn.example"]}));
-vi.mock("@/database", () => ({getDatabase: () => ({transaction: (fn: (tx: unknown)=>unknown) => fn({execute:state.execute})})}));
+vi.mock("@/models/external-origin", () => ({
+  hasExternalOriginByUrlEnabled: async (origin: string) => origin === "https://cdn.example",
+}));
+vi.mock("@/database", () => ({getDatabase: () => queryDatabase(state.execute)}));
 vi.mock("@/models/index", () => ({
   rawEnqueueVideoEvent:vi.fn(async () => {}),
+  rawVideoSelection,
   rawCheckVideoAccess:state.access,rawVideoRows:state.rows,
   rawVideoError:(status:number,code:string)=>{throw Object.assign(new Error(code),{status});},
 }));
@@ -27,7 +32,7 @@ it("validates the saved source and rechecks edit rights inside the transaction",
   const result=await rawAttachStudioHls(actor,actor.id,{version:2,duration:20});
   expect(result.data).toMatchObject({visibility:"draft",status:"ready"});
   expect(state.access).toHaveBeenCalledTimes(2);
-  expect(state.probe).toHaveBeenCalledWith("https://cdn.example/a.m3u8");
+  expect(state.probe).toHaveBeenCalledWith("https://cdn.example/a.m3u8", expect.any(Function));
   expect(state.execute).toHaveBeenCalledTimes(2);
 });
 it("does not mutate when the source fails validation", async()=>{
@@ -37,5 +42,20 @@ it("does not mutate when the source fails validation", async()=>{
 });
 it("revalidates the configured origin when returning stored delivery", async()=>{
   state.rows.mockResolvedValueOnce([{url:"https://untrusted.example/a.m3u8"}]);
+  await expect(rawGetStoredHls(actor.id)).rejects.toThrow("hls_origin_not_allowed");
+});
+it("recovers the original HLS URL when only a retired provider asset exists", async () => {
+  const url = "https://cdn.example/a.m3u8?token=fixture";
+  state.rows.mockResolvedValueOnce([]).mockResolvedValueOnce([{ url }]);
+  await expect(rawGetStoredHls(actor.id)).resolves.toMatchObject({
+    url,
+    contentType: "application/vnd.apple.mpegurl",
+  });
+  expect(state.execute).not.toHaveBeenCalled();
+});
+it("keeps the trusted-origin check for retired HLS sources", async () => {
+  state.rows.mockResolvedValueOnce([]).mockResolvedValueOnce([
+    { url: "https://untrusted.example/a.m3u8" },
+  ]);
   await expect(rawGetStoredHls(actor.id)).rejects.toThrow("hls_origin_not_allowed");
 });

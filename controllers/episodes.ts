@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreateEpisode as createEpisodeServices,
   rawDeleteEpisode as deleteEpisodeServices,
@@ -13,7 +12,7 @@ import {
   resolveActor,
 } from "@/utils/controller"
 
-export async function actListEpisodes(context: Context<ApiEnv>) {
+export async function actListEpisodes(context: Event) {
   try {
     return context.json(
       await listEpisodesServices(await resolveActor(context), {
@@ -27,7 +26,7 @@ export async function actListEpisodes(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetEpisode(context: Context<ApiEnv>) {
+export async function actGetEpisode(context: Event) {
   try {
     return context.json(
       {
@@ -43,7 +42,7 @@ export async function actGetEpisode(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreateEpisode(context: Context<ApiEnv>) {
+export async function actCreateEpisode(context: Event) {
   try {
     return context.json(
       {
@@ -59,7 +58,7 @@ export async function actCreateEpisode(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdateEpisode(context: Context<ApiEnv>) {
+export async function actUpdateEpisode(context: Event) {
   try {
     return context.json(
       {
@@ -76,7 +75,7 @@ export async function actUpdateEpisode(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeleteEpisode(context: Context<ApiEnv>) {
+export async function actDeleteEpisode(context: Event) {
   try {
     return context.json(
       {

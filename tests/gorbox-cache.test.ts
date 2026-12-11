@@ -3,11 +3,11 @@ const f = vi.hoisted(() => ({ id: "account-A" }))
 vi.mock("@/hooks/use-auth", () => ({
   useAuth: () => ({ account: { id: f.id } }),
 }))
-vi.mock("@/utils/caller", () => ({
+vi.mock("@/utils/fetcher", () => ({
   defineQuery: (config: unknown) => config,
   defineMutation: (config: unknown) => config,
-  createMutationService: () => () => null,
-  createQueryService:
+  createMutation: () => () => null,
+  createQuery:
     (config: { queryKey: (input: unknown) => unknown }) =>
     (input: unknown) => ({ queryKey: config.queryKey(input) }),
 }))

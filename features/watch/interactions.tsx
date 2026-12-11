@@ -15,7 +15,7 @@ import { SubscribeButton } from "@/components/button"
 import { CommentBlock, type CommentBlockItem } from "@/components/comment-block"
 import { NavIdentity } from "@gorth-com/primitive/dashboard/nav-user"
 import { useAuth } from "@/hooks/use-auth"
-import type { Channel } from "@/utils/interface"
+import type { Channel } from "@/modules/utils/interface"
 import { useMyChannelQuery } from "@/queries/channels"
 import {
   useMyVideoInteractionStateQuery,

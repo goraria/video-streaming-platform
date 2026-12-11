@@ -1,1 +1,5 @@
-export { VideoSeries as default } from "@/features/gorbox/series"
+import { VideoFeed } from "@/features/feed/videos"
+
+export default function SeriesFeed() {
+  return <VideoFeed initialType="episode" showFilters={false} />
+}

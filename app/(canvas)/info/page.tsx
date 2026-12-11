@@ -1,14 +1,15 @@
-import { VideoCollection } from "@/features/gorbox/collection"
+import { notFound } from "next/navigation"
+import { MovieInfo, SeriesInfo } from "@/features/info/catalog"
+import { isUuid } from "@/utils/watch"
 export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<{ movie?: string; serie?: string }>
 }) {
-  const p = await searchParams
-  return (
-    <VideoCollection
-      kind={p.serie ? "series" : "video"}
-      id={p.serie ?? p.movie ?? ""}
-    />
-  )
+  const { movie, serie } = await searchParams
+  if (typeof serie === "string" && isUuid(serie))
+    return <SeriesInfo id={serie} />
+  if (typeof movie === "string" && isUuid(movie))
+    return <MovieInfo id={movie} />
+  notFound()
 }

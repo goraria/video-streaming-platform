@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreateVideo as createVideoServices,
   rawDeleteVideo as deleteVideoServices,
@@ -34,7 +33,7 @@ function parseVideoType(value: unknown) {
   return value as (typeof videoType.enumValues)[number]
 }
 
-export async function actListVideoFeed(context: Context<ApiEnv>) {
+export async function actListVideoFeed(context: Event) {
   try {
     return context.json(
       await listVideoFeedServices({
@@ -53,7 +52,7 @@ export async function actListVideoFeed(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetPublicVideo(context: Context<ApiEnv>) {
+export async function actGetPublicVideo(context: Event) {
   try {
     const { id } = normalizeParams(context.req.param())
     return context.json(
@@ -73,7 +72,7 @@ export async function actGetPublicVideo(context: Context<ApiEnv>) {
   }
 }
 
-export async function actListVideos(context: Context<ApiEnv>) {
+export async function actListVideos(context: Event) {
   try {
     return context.json(
       await listVideosServices(await resolveActor(context), {
@@ -87,7 +86,7 @@ export async function actListVideos(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetVideo(context: Context<ApiEnv>) {
+export async function actGetVideo(context: Event) {
   try {
     return context.json(
       {
@@ -103,7 +102,7 @@ export async function actGetVideo(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreateVideo(context: Context<ApiEnv>) {
+export async function actCreateVideo(context: Event) {
   try {
     return context.json(
       {
@@ -119,7 +118,7 @@ export async function actCreateVideo(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdateVideo(context: Context<ApiEnv>) {
+export async function actUpdateVideo(context: Event) {
   try {
     return context.json(
       {
@@ -136,7 +135,7 @@ export async function actUpdateVideo(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeleteVideo(context: Context<ApiEnv>) {
+export async function actDeleteVideo(context: Event) {
   try {
     return context.json(
       {

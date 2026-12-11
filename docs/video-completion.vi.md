@@ -109,7 +109,7 @@ Cấu hình resource/scope cho các confidential client hiện có qua công c�
 | Video backend                     | Discovery origin                                           | `video:discovery:write`                         |
 | Video backend                     | Notify origin                                              | `video:notification:publish`                    |
 | Video backend                     | Insight origin                                             | `video:insight:publish`, `video:insight:policy` |
-| Video worker, cùng client backend | `NEXT_OAUTH_AUDIENCE` của Video                            | `video:dispatch`                                |
+| Video worker, cùng client backend | `NEXT_PUBLIC_APP_URL` của Video                            | `video:dispatch`                                |
 | Media backend                     | URL chính xác `<video-origin>/internal/storage/credential` | `storage:video:credential`                      |
 
 Token backend có TTL tối đa 600 giây; riêng credentials endpoint tối đa 120 giây. Issuer/JWKS/audience/type/scope và machine identity được kiểm bằng native Better Auth modules. Endpoint credentials từ chối browser context, cookie, user-session token và sai audience. Chỉ cấp storage scope cho confidential client Media được quản lý; client thông thường không được cấp scope này.

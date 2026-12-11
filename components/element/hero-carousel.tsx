@@ -53,6 +53,7 @@ export function HeroCarousel({ videos }: { videos: CatalogCardItem[] }) {
               <div className="relative h-[384px] max-h-[384px] overflow-hidden">
                 <Image
                   src={item.video.thumbnail}
+                  unoptimized={item.video.thumbnail.startsWith("https://")}
                   alt={item.video.title}
                   fill
                   priority={item === videos[0]}

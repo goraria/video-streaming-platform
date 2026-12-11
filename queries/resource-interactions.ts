@@ -2,13 +2,14 @@
 
 
 import {
-  createMutationService,
-  createQueryService,
+  createMutation,
+  createQuery,
   defineMutation,
   defineQuery,
   type HttpMethod,
-} from "@/utils/caller"
+} from "@/utils/fetcher"
 import { useAuth } from "@/hooks/use-auth"
+import { savedVideosQueryKey } from "@/queries/saved-videos"
 
 export interface VideoInteractionSummary {
   resource: { id: string } | null
@@ -124,7 +125,7 @@ const myInteractionStateService = defineQuery<
   query: ({ resourceId, resourceType }) => ({
     url: getResourcePath("state", resourceType),
     method: "GET",
-    params: { id: resourceId },
+    query: { id: resourceId },
   }),
   queryOptions: ({ resourceId, enabled }) => ({
     enabled: enabled && Boolean(resourceId),
@@ -144,7 +145,7 @@ const commentsService = defineQuery<
     method: "GET",
     auth: false,
     unwrapData: false,
-    params: { limit: 50, offset: 0 },
+    query: { limit: 50, offset: 0 },
   }),
   queryOptions: ({ videoId }) => ({
     enabled: Boolean(videoId),
@@ -162,16 +163,17 @@ const interactionMutationService = defineMutation<
       url: getResourcePath(routeAction, resourceType),
       method,
       body,
-      params: {
+      query: {
         id: resourceId,
         ...(action === "bookmark" ? { list: "bookmark" } : {}),
       },
       toast: { error: (error) => error.message },
     }
   },
-  invalidates: (_data, { resourceId, resourceType }) => [
+  invalidates: (_data, { resourceId, resourceType, action }) => [
     [...videoInteractionQueryKey, resourceId],
     [...videoInteractionQueryKey, "me", resourceType, resourceId],
+    ...(action === "bookmark" ? [savedVideosQueryKey] : []),
   ],
 })
 
@@ -182,7 +184,7 @@ const commentMutationService = defineMutation<unknown, VideoCommentMutation>({
         url: getResourcePath("comment", "video"),
         method: "POST",
         body,
-        params: { id: videoId },
+        query: { id: videoId },
       }
     }
 
@@ -198,7 +200,7 @@ const commentMutationService = defineMutation<unknown, VideoCommentMutation>({
             ? "DELETE"
             : "PUT",
       body,
-      params: isReaction
+      query: isReaction
         ? { id: commentId }
         : { id: videoId, comment: commentId },
       toast: { error: (error) => error.message },
@@ -207,9 +209,9 @@ const commentMutationService = defineMutation<unknown, VideoCommentMutation>({
   invalidates: (_data, { videoId }) => [[...videoCommentsQueryKey, videoId]],
 })
 
-const useVideoInteractionSummary = createQueryService(interactionSummaryService)
-const useMyVideoInteractionState = createQueryService(myInteractionStateService)
-const useVideoComments = createQueryService(commentsService)
+const useVideoInteractionSummary = createQuery(interactionSummaryService)
+const useMyVideoInteractionState = createQuery(myInteractionStateService)
+const useVideoComments = createQuery(commentsService)
 export function useVideoInteractionSummaryQuery(videoId: string | null) {
   const auth = useAuth()
   return useVideoInteractionSummary({
@@ -232,9 +234,9 @@ export function useMyVideoInteractionStateQuery(input: {
     actor: auth.account?.id ?? "guest",
   })
 }
-export const useVideoInteractionMutation = createMutationService(
+export const useVideoInteractionMutation = createMutation(
   interactionMutationService
 )
-export const useVideoCommentMutation = createMutationService(
+export const useVideoCommentMutation = createMutation(
   commentMutationService
 )

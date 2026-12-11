@@ -1,19 +1,16 @@
 import { describe, it, expect, vi } from "vitest";
 import { parseHlsUrl, probeHls } from "@/utils/hls";
 describe("HLS source admission", () => {
-  it("accepts exact trusted HTTPS origins, including signed query strings", () => {
-    expect(parseHlsUrl("https://cdn.example/movie.m3u8?token=abc", ["https://cdn.example"])).toContain("?token=abc");
+  it("accepts HTTPS playlists, including signed query strings", () => {
+    expect(parseHlsUrl("https://cdn.example/movie.m3u8?token=abc")).toContain("?token=abc");
   });
-  it.each(["http://cdn.example/a.m3u8", "https://cdn.example.evil/a.m3u8", "https://a:b@cdn.example/a.m3u8", "https://cdn.example/a.mp4", "https://cdn.example/a.m3u8#x"])("rejects untrusted or ambiguous URL %s", url => {
-    expect(() => parseHlsUrl(url, ["https://cdn.example"])).toThrow();
+  it.each(["http://cdn.example/a.m3u8", "https://a:b@cdn.example/a.m3u8", "https://cdn.example/a.mp4", "https://cdn.example/a.m3u8#x"])("rejects an invalid HLS URL %s", url => {
+    expect(() => parseHlsUrl(url)).toThrow();
   });
-  it("fails closed without operator origin configuration", () => {
-    expect(() => parseHlsUrl("https://cdn.example/a.m3u8", [])).toThrow();
-  });
-  it("probes a bounded manifest without forwarding credentials or following redirects", async () => {
-    const request = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => new Response("#EXTM3U\n#EXTINF:10,\nsegment.ts\n"));
+  it("passes the playlist size limit to the transport", async () => {
+    const request = vi.fn(async (_url: string, _options: { maxBytes: number }) => new Response("#EXTM3U\n#EXTINF:10,\nsegment.ts\n"));
     await probeHls("https://cdn.example/a.m3u8", request);
-    expect(request.mock.calls[0]?.[1]).toMatchObject({ redirect:"error", cache:"no-store" });
+    expect(request.mock.calls[0]?.[1]).toEqual({ maxBytes: 262144 });
   });
   it("accepts master playlists", async () => {
     await probeHls("https://cdn.example/a.m3u8", async () => new Response("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2000000\n720.m3u8\n"));

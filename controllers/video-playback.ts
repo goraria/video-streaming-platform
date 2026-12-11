@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import { CrudError } from "@/database/crud"
 import { resolveActor } from "@/utils/controller"
 import { videoPlaybackSchema } from "@/schemas/video-playback"
@@ -8,7 +7,7 @@ import {
   rawRecordWatchProgress as recordWatchProgressServices,
 } from "@/models/watch-history"
 
-async function parsePlaybackInput(context: Context<ApiEnv>) {
+async function parsePlaybackInput(context: Event) {
   const result = videoPlaybackSchema.safeParse(await context.req.json())
   if (!result.success) {
     throw new CrudError(
@@ -20,7 +19,7 @@ async function parsePlaybackInput(context: Context<ApiEnv>) {
   return result.data
 }
 
-function getVideoId(context: Context<ApiEnv>) {
+function getVideoId(context: Event) {
   const videoId = context.req.param("id")
   if (!videoId) {
     throw new CrudError(400, "missing_video_id", "video id is required")
@@ -28,7 +27,7 @@ function getVideoId(context: Context<ApiEnv>) {
   return videoId
 }
 
-export async function actRecordVideoView(context: Context<ApiEnv>) {
+export async function actRecordVideoView(context: Event) {
   try {
     return context.json(
       {
@@ -44,7 +43,7 @@ export async function actRecordVideoView(context: Context<ApiEnv>) {
   }
 }
 
-export async function actRecordWatchProgress(context: Context<ApiEnv>) {
+export async function actRecordWatchProgress(context: Event) {
   try {
     return context.json(
       {

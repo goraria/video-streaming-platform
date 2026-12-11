@@ -6,14 +6,8 @@ import {
 } from "@gorth-com/structure/cores/jose"
 vi.mock("@/utils/environment", () => ({
   appUrl: "https://gorbox-machine.example.test",
-  oauthAudience: "https://gorbox-machine.example.test",
   authUrl: "https://gorbox-auth.example.test",
   isProduction: true,
-  oauthMediaAudience: "https://media.example.test",
-  oauthResourceAudience: "https://resource.example.test",
-  oauthDiscoveryAudience: "https://discovery.example.test",
-  oauthNotifyAudience: "https://notify.example.test",
-  oauthInsightAudience: "https://insight.example.test",
 }))
 import {
   rawVerifyVideoBackend,
@@ -130,3 +124,13 @@ it.each([
 ])("does not accept arbitrary platform origins %s", (raw) => {
   expect(() => rawVideoOrigin(raw)).toThrow()
 })
+
+vi.mock("@/services/platform-service", () => ({
+  resolvePlatformOrigin: async (endpoint: string) => ({
+    media: "https://media.example.test",
+    resource: "https://resource.example.test",
+    discovery: "https://discovery.example.test",
+    notification: "https://notify.example.test",
+    insight: "https://insight.example.test",
+  } as Record<string, string>)[endpoint],
+}));

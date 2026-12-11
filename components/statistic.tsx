@@ -1,7 +1,7 @@
 import { Card } from "@gorth-com/primitive/default/card"
 import { Badge } from "@gorth-com/primitive/custom/badge"
 import { cn } from "@gorth-com/primitive/cores/cn"
-import { FeedStatisticProps } from "@/utils/interface"
+import { FeedStatisticProps } from "@/modules/utils/interface"
 
 export function FeedStatistic({
   title = "Playlists",

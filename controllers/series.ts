@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreateSeries as createSeriesServices,
   rawDeleteSeries as deleteSeriesServices,
@@ -13,7 +12,7 @@ import {
   resolveActor,
 } from "@/utils/controller"
 
-export async function actListSeries(context: Context<ApiEnv>) {
+export async function actListSeries(context: Event) {
   try {
     return context.json(
       await listSeriesServices(await resolveActor(context), {
@@ -27,7 +26,7 @@ export async function actListSeries(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetSeries(context: Context<ApiEnv>) {
+export async function actGetSeries(context: Event) {
   try {
     return context.json(
       {
@@ -43,7 +42,7 @@ export async function actGetSeries(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreateSeries(context: Context<ApiEnv>) {
+export async function actCreateSeries(context: Event) {
   try {
     return context.json(
       {
@@ -59,7 +58,7 @@ export async function actCreateSeries(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdateSeries(context: Context<ApiEnv>) {
+export async function actUpdateSeries(context: Event) {
   try {
     return context.json(
       {
@@ -76,7 +75,7 @@ export async function actUpdateSeries(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeleteSeries(context: Context<ApiEnv>) {
+export async function actDeleteSeries(context: Event) {
   try {
     return context.json(
       {

@@ -1,9 +1,8 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import { rawGetUserByExternalId } from "@/models/user"
 import { rawVideoError, type VideoActor } from "@/models/index"
 export async function videoActor(
-  c: Context<ApiEnv>,
+  c: Event,
   optional = false
 ): Promise<VideoActor | null> {
   const auth = c.get("auth")

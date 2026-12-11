@@ -2,26 +2,51 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@gorth-com/primitive/custom/button"
+import Link from "next/link"
 import { Spinner } from "@gorth-com/primitive/pattern/spinner"
+import { Badge } from "@gorth-com/primitive/custom/badge"
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@gorth-com/primitive/default/card"
+import {
+  Empty,
+  EmptyHeader,
+  EmptyTitle,
+} from "@gorth-com/primitive/default/empty"
+import { cn } from "@gorth-com/primitive/cores/cn"
 
-import { VideoPlaceHolder } from "@/components/video"
+import { VideoPlaceHolder, VideoThumbnail } from "@/components/video"
 import { formatRelativeDate, formatVideoDuration } from "@/utils/formatter"
 import { createArtworkFallbackUrl } from "@/utils/artwork"
-import { useVideoFeedInfiniteQuery, type VideoType } from "@/queries/videos"
+import {
+  useVideoFeedInfiniteQuery,
+  type VideoFeedItem,
+  type VideoType,
+} from "@/queries/videos"
+import { videoFeedFilters as filters } from "@/utils/renderer"
 
-const filters: Array<{ label: string; value?: VideoType }> = [
-  { label: "All" },
-  { label: "Videos", value: "video" },
-  { label: "Shorts", value: "short" },
-  { label: "Movies", value: "movie" },
-  { label: "Episodes", value: "episode" },
-]
+
 
 export interface VideoFeedProps {
   initialType?: VideoType
   showFilters?: boolean
   category?: string
   family?: boolean
+  featured?: boolean
+}
+
+function formatFeedVideo({ video }: VideoFeedItem) {
+  return {
+    id: video.id,
+    title: video.title,
+    thumbnail: video.thumbnailUrl ?? createArtworkFallbackUrl(video.id),
+    duration: formatVideoDuration(video.duration),
+    publishedAt: formatRelativeDate(video.publishedAt),
+    views: video.views,
+  }
 }
 
 export function VideoFeed({
@@ -29,6 +54,7 @@ export function VideoFeed({
   showFilters = true,
   category,
   family = false,
+  featured = false,
 }: VideoFeedProps = {}) {
   const [type, setType] = useState<VideoType | undefined>(initialType)
   const sentinelRef = useRef<HTMLDivElement>(null)
@@ -57,6 +83,8 @@ export function VideoFeed({
       ),
     [data]
   )
+  const featuredItem = featured ? videos[0] : undefined
+  const gridItems = featuredItem ? videos.slice(1) : videos
 
   useEffect(() => {
     const sentinel = sentinelRef.current
@@ -95,23 +123,51 @@ export function VideoFeed({
         </div>
       ) : null}
 
-      <section className="grid grid-cols-4 gap-6 sm:grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-        {videos.map((item, index) => (
+      {featuredItem && (
+        <Card className="grid gap-0 overflow-hidden py-0 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]">
+          <VideoThumbnail
+            video={formatFeedVideo(featuredItem)}
+            loading="eager"
+          />
+          <CardHeader className="flex flex-col justify-center gap-4 p-6">
+            <Badge variant="secondary" className="w-fit">
+              Featured
+            </Badge>
+            <CardTitle>
+              <h2 className="text-xl">{featuredItem.video.title}</h2>
+            </CardTitle>
+            <CardDescription>{featuredItem.channel.name}</CardDescription>
+            <Button
+              className="w-fit"
+              nativeButton={false}
+              render={<Link href={`/watch?id=${featuredItem.video.id}`} />}
+            >
+              Watch now
+            </Button>
+          </CardHeader>
+        </Card>
+      )}
+      {featuredItem && gridItems.length > 0 && (
+        <h2 className="text-lg font-semibold">More videos</h2>
+      )}
+      <section
+        className={cn(
+          "grid grid-cols-1 gap-6 sm:grid-cols-2",
+          type === "short"
+            ? "md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+            : "xl:grid-cols-3 2xl:grid-cols-4"
+        )}
+      >
+        {gridItems.map((item, index) => (
           <VideoPlaceHolder
             key={item.video.id}
             layout="below"
+            orientation={
+              item.video.type === "short" ? "vertical" : "horizontal"
+            }
             size="md"
             thumbnailLoading={index === 0 ? "eager" : "lazy"}
-            video={{
-              id: item.video.id,
-              title: item.video.title,
-              thumbnail:
-                item.video.thumbnailUrl ??
-                createArtworkFallbackUrl(item.video.id),
-              duration: formatVideoDuration(item.video.duration),
-              publishedAt: formatRelativeDate(item.video.publishedAt),
-              views: item.video.views,
-            }}
+            video={formatFeedVideo(item)}
             channel={{
               id: item.channel.id,
               name: item.channel.name,
@@ -121,6 +177,13 @@ export function VideoFeed({
           />
         ))}
       </section>
+      {!isLoading && !isError && !hasNextPage && videos.length === 0 && (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyTitle>No videos available</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
+      )}
 
       {isError ? (
         <p className="py-8 text-center text-sm text-destructive">

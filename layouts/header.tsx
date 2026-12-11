@@ -1,7 +1,6 @@
 "use client"
 
 import {
-  type FormEvent,
   type ReactNode,
   useEffect,
   useRef,
@@ -12,8 +11,9 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Search, X } from "@gorth-com/primitive/cores/lucide"
 import { Button } from "@gorth-com/primitive/custom/button"
+import { NavUser } from "@gorth-com/primitive/dashboard/nav-user"
 import { SidebarTrigger } from "@gorth-com/primitive/custom/sidebar"
-import { Input } from "@gorth-com/primitive/default/input"
+import { HeaderSearchForm } from "@/components/form/header-search"
 import {
   Tooltip,
   TooltipContent,
@@ -127,9 +127,7 @@ function DashboardHeader({
     </Tooltip>
   )
 
-  const handleSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-
+  const handleSearch = (query: string) => {
     const value = query.trim()
     if (!value) return
 
@@ -149,25 +147,38 @@ function DashboardHeader({
       }}
       right={
         searching ? (
-          <Button
-            type="submit"
-            form="header-search-form"
-            variant="outline"
-            size="icon"
-            aria-label="Search"
-          >
-            <Search className="size-4" />
-          </Button>
+          <>
+            <Button
+              type="submit"
+              form="header-search-form"
+              variant="outline"
+              size="icon"
+              aria-label="Search"
+            >
+              <Search />
+            </Button>
+            <NavUser
+              user={user ?? visitor}
+              auth={auth}
+              nav={{ main: mainSidebar.navDropdown, secondary: mainSidebar.navSignal }}
+              type="navbar"
+              side="bottom"
+              align="end"
+              size="icon"
+            />
+          </>
         ) : undefined
       }
       left={
         searching ? (
-          <form
-            id="header-search-form"
+          <HeaderSearchForm
+            formId="header-search-form"
             className="flex min-w-0 flex-1 items-center gap-2"
-            onSubmit={handleSearch}
-          >
-            <Button
+            initialQuery={query}
+            label="Search videos"
+            onQueryChange={(value) => { setQuery(value); setDropdownOpen(true); }}
+            onSearch={handleSearch}
+            before={<Button
               type="button"
               variant="outline"
               size="icon"
@@ -178,27 +189,11 @@ function DashboardHeader({
               }}
             >
               <X className="size-4" />
-            </Button>
-
-            <div ref={searchBoxRef} className="relative min-w-0 flex-1">
-              <Input
-                ref={inputRef}
-                type="text"
-                inputMode="search"
-                name="search"
-                value={query}
-                placeholder="Search videos..."
-                aria-label="Search videos"
-                autoComplete="off"
-                className="w-full"
-                onChange={(event) => {
-                  setQuery(event.target.value)
-                  setDropdownOpen(true)
-                }}
-                onFocus={() => setDropdownOpen(true)}
-              />
-
-              {dropdownOpen ? (
+            </Button>}
+            resultsRef={searchBoxRef}
+            inputProps={{ ref: inputRef, type: "text", inputMode: "search", placeholder: "Search videos...",
+              autoComplete: "off", onFocus: () => setDropdownOpen(true) }}
+            results={dropdownOpen ? (
                 <div className="absolute inset-x-0 top-full z-50 mt-2 max-h-[298px] overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
                   {!debouncedQuery ? (
                     <p className="px-3 py-2 text-sm text-muted-foreground">
@@ -226,8 +221,7 @@ function DashboardHeader({
                   )}
                 </div>
               ) : null}
-            </div>
-          </form>
+          />
         ) : (
           <div className="flex items-center gap-2">
             <Link href="/" aria-label="Gorth Video home">

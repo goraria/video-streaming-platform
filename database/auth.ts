@@ -15,6 +15,8 @@ import {
 } from "drizzle-orm/pg-core"
 
 // Better Auth owns app-local sessions; Gorth SSO remains the identity provider.
+export const userRole = pgEnum("user_role_enum", ["user", "admin", "vice", "master"]);
+
 export const userStatus = pgEnum("user_status", [
   "active",
   "inactive",
@@ -31,7 +33,7 @@ export const userTable = pgTable(
     ssoStatus: text("sso_status").notNull().default("active"),
     name: text("name").notNull().default(""),
     username: varchar("username", { length: 64 }),
-    role: varchar("role", { length: 32 }).notNull().default("user"),
+    role: userRole("role").notNull().default("user"),
     status: userStatus("status").notNull().default("active"),
     email: varchar("email", { length: 255 }).notNull().unique(),
     image: text("image"),
@@ -147,39 +149,6 @@ export const rateLimitTable = pgTable("rate_limit", {
   count: integer("count").notNull().default(0),
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 })
-
-export const legacySessionTable = pgTable(
-  "legacy_session",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    tokenHash: text("token_hash").notNull(),
-    credentials: text("credentials"),
-    ssoSessionId: text("sso_session_id"),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => userTable.id, { onDelete: "cascade" }),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => [
-    uniqueIndex("session_token_hash_unique").on(table.tokenHash),
-    index("session_user_index").on(table.userId),
-    index("session_sso_session_index").on(table.ssoSessionId),
-    index("session_expires_idx").on(table.expiresAt),
-  ]
-)
-
-export const legacyVerificationTable = pgTable(
-  "legacy_verification",
-  {
-    stateHash: text("state_hash").primaryKey(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  },
-  (table) => [index("verification_expires_idx").on(table.expiresAt)]
-)
-
 // Signed logout receipts; sid may be absent for a subject-wide logout.
 export const revocationTable = pgTable(
   "revocation",

@@ -1,5 +1,7 @@
+export { externalOriginTable } from "./external-origin"
 import { userTable } from "@/database/auth"
 export {
+  userRole,
   userStatus,
   userTable,
   sessionTable,
@@ -8,8 +10,6 @@ export {
   proofTable,
   accountTable,
   rateLimitTable,
-  legacySessionTable,
-  legacyVerificationTable,
 } from "./auth"
 import { sql } from "drizzle-orm"
 import {
@@ -834,3 +834,4 @@ export type PlaylistVisibility = (typeof playlistVisibility.enumValues)[number]
 export type ReportStatus = (typeof reportStatus.enumValues)[number]
 
 export type UserRow = typeof userTable.$inferSelect
+export { platformServiceTable } from "./platform-service";

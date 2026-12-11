@@ -4,30 +4,33 @@ import {
   useMutation,
   useQueryClient,
 } from "@gorth-com/primitive/cores/tanstack/query"
-import { authClient } from "@/lib/auth/client"
-import { resetCallerAuthentication } from "@/lib/auth/client/retry"
-import { resolveInternalPath } from "@/utils/formatter"
-import { formatAuthUser } from "@/utils/formatter"
-import type { AuthMeResponse, AuthUser } from "@/utils/interface"
+import { authClient, sessionRetry } from "@/lib/auth/client"
+import { resolveInternalPath } from "@gorth-com/structure/utils/formatter"
+import { formatAuthUser } from "@gorth-com/structure/utils/formatter"
+import type { AuthMeResponse, AuthUser } from "@/modules/utils/interface"
+
+function formatSessionAccount(user: Parameters<typeof formatAuthUser>[0]): AuthUser {
+  return { ...formatAuthUser(user), name: user.name }
+}
 
 export async function me(): Promise<AuthUser | null> {
   const result = await authClient.getSession()
   if (result.error)
     throw new Error(result.error.message ?? "Session unavailable")
-  return result.data ? formatAuthUser(result.data.user) : null
+  return result.data ? formatSessionAccount(result.data.user) : null
 }
 export function useAuthAccount() {
   const { data, isPending, error } = authClient.useSession()
   const refresh = useCallback(async () => me(), [])
   return {
-    account: data ? formatAuthUser(data.user) : null,
+    account: data ? formatSessionAccount(data.user) : null,
     loading: isPending && !data,
     error: error ? new Error(error.message ?? "Session unavailable") : null,
     refresh,
   }
 }
 export async function login(returnTo: unknown = "/") {
-  resetCallerAuthentication()
+  sessionRetry.reset()
   const result = await authClient.signIn.social({
     provider: "gorth",
     callbackURL: resolveInternalPath(returnTo),
@@ -40,7 +43,7 @@ export async function register(returnTo: unknown = "/") {
   return login(returnTo)
 }
 export async function logout(returnTo = "/") {
-  resetCallerAuthentication()
+  sessionRetry.reset()
   const result = await authClient.signOut()
   if (result.error) throw new Error(result.error.message ?? "Sign out failed")
   window.location.replace(resolveInternalPath(returnTo))

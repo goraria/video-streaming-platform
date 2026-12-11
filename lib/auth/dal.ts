@@ -2,7 +2,7 @@ import "server-only"
 import { cache } from "react"
 import { headers } from "next/headers"
 import { rawReadAppIdentity, rawReadAppCredentials } from "@/models/session"
-import { formatPublicSession } from "@/utils/formatter"
+import { formatPublicSession } from "@gorth-com/structure/utils/formatter"
 
 export const readSession = cache(async (fresh = false) => {
   const incoming = new Headers(await headers())

@@ -7,11 +7,11 @@ import {
 } from "@gorth-com/primitive/cores/tanstack/query"
 
 import {
-  caller,
-  createQueryService,
+  fetcher,
+  createQuery,
   defineQuery,
-  type CallerError,
-} from "@/utils/caller"
+  type FetcherError,
+} from "@/utils/fetcher"
 
 export const videoFeedPageSize = 24
 
@@ -121,12 +121,12 @@ const channelDetailService = defineQuery<ChannelDetailResponse, string>({
   },
 })
 
-const useVideoById = createQueryService(videoDetailService)
+const useVideoById = createQuery(videoDetailService)
 export function useVideoByIdQuery(id: string | null) {
   const auth = useAuth()
   return useVideoById({ id, actor: auth.account?.id ?? "guest" })
 }
-export const useChannelByHandleQuery = createQueryService(channelDetailService)
+export const useChannelByHandleQuery = createQuery(channelDetailService)
 
 const channelVideoPageService = defineQuery<
   VideoFeedResponse,
@@ -139,7 +139,7 @@ const channelVideoPageService = defineQuery<
     method: "GET",
     auth: false,
     unwrapData: false,
-    params: {
+    query: {
       channel: handle,
       limit: pageSize,
       offset: pageIndex * pageSize,
@@ -152,14 +152,14 @@ const channelVideoPageService = defineQuery<
   }),
 })
 
-export const useChannelVideoPageQuery = createQueryService(
+export const useChannelVideoPageQuery = createQuery(
   channelVideoPageService
 )
 
 export function useVideoFeedInfiniteQuery(query: VideoFeedQuery = {}) {
   return useInfiniteQuery<
     VideoFeedResponse,
-    CallerError,
+    FetcherError,
     InfiniteData<VideoFeedResponse>,
     readonly [
       "videos",
@@ -181,13 +181,13 @@ export function useVideoFeedInfiniteQuery(query: VideoFeedQuery = {}) {
     ],
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) =>
-      caller<VideoFeedResponse>({
+      fetcher<VideoFeedResponse>({
         url: "/internal/catalog/video/feed",
         method: "GET",
         auth: false,
         unwrapData: false,
         signal,
-        params: {
+        query: {
           limit: videoFeedPageSize,
           offset: pageParam,
           type: query.type,

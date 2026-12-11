@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import { CrudError, type CrudActor } from "@/database/crud"
 import { rawGetUserByExternalId } from "@/models/user"
 
@@ -17,7 +16,7 @@ export function normalizeParams(params: Record<string, string>) {
   return params
 }
 export async function resolveActor(
-  context: Context<ApiEnv>
+  context: Event
 ): Promise<CrudActor> {
   try {
     const auth = context.get("auth")

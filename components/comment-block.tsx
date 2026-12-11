@@ -1,6 +1,6 @@
 "use client"
 
-import { type FormEvent, useState } from "react"
+import { useState } from "react"
 import { Button } from "@gorth-com/primitive/custom/button"
 import {
   Heart,
@@ -8,7 +8,7 @@ import {
   Pencil,
   Trash2,
 } from "@gorth-com/primitive/cores/lucide"
-import { Textarea } from "@gorth-com/primitive/default/textarea"
+import { CommentForm } from "@/components/form/comment"
 
 import { NavIdentity } from "@gorth-com/primitive/dashboard/nav-user"
 
@@ -64,46 +64,42 @@ export function CommentBlock({
   const [visibleCount, setVisibleCount] = useState(pageSize)
   const visibleItems = items.slice(0, visibleCount)
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!value.trim() || !onSubmit) return
-    void onSubmit()
-  }
+  const commentActions = (onSubmit || onCommentRequest || showTitle) && (
+    <div className="flex items-center justify-between gap-3">
+      {showComposer && onSubmit ? (
+        <Button type="submit" disabled={submitting || !value.trim()}>
+          Comment
+        </Button>
+      ) : onCommentRequest ? (
+        <Button type="button" onClick={onCommentRequest}>
+          Comment
+        </Button>
+      ) : (
+        <span />
+      )}
+      {showTitle && (
+        <span className="text-sm font-medium text-muted-foreground">
+          {total} comments
+        </span>
+      )}
+    </div>
+  )
 
   return (
     <div className="flex flex-col gap-4">
-      <form className="flex flex-col gap-2" onSubmit={submit}>
-        {showComposer ? (
-          <Textarea
-            value={value}
-            onChange={(event) => onValueChange(event.target.value)}
-            placeholder={placeholder}
-            aria-label="Write a comment"
-            className="min-h-24 resize-y"
-            maxLength={10_000}
-          />
-        ) : null}
-        {onSubmit || onCommentRequest || showTitle ? (
-          <div className="flex items-center justify-between gap-3">
-            {showComposer && onSubmit ? (
-              <Button type="submit" disabled={submitting || !value.trim()}>
-                Comment
-              </Button>
-            ) : onCommentRequest ? (
-              <Button type="button" onClick={onCommentRequest}>
-                Comment
-              </Button>
-            ) : (
-              <span />
-            )}
-            {showTitle ? (
-              <span className="text-sm font-medium text-muted-foreground">
-                {total} comments
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-      </form>
+      {showComposer ? (
+        <CommentForm
+          value={value}
+          placeholder={placeholder}
+          submitting={submitting}
+          onValueChange={onValueChange}
+          onSubmit={onSubmit}
+        >
+          {commentActions}
+        </CommentForm>
+      ) : (
+        commentActions
+      )}
 
       <div className="flex flex-col">
         {visibleItems.map((item) => (

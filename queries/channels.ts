@@ -1,7 +1,7 @@
 "use client"
 
 
-import { createQueryService, defineQuery } from "@/utils/caller"
+import { createQuery, defineQuery } from "@/utils/fetcher"
 
 export interface MyChannelResponse {
   id: string
@@ -31,4 +31,4 @@ const myChannelService = defineQuery<MyChannelResponse, MyChannelQuery>({
   }),
 })
 
-export const useMyChannelQuery = createQueryService(myChannelService)
+export const useMyChannelQuery = createQuery(myChannelService)

@@ -10,14 +10,14 @@ import {
   rawVerifySsoAccessTokenRequest,
 } from "@/services/sso"
 import { oauthReadScope, oauthWriteScope } from "@/utils/environment"
-import { formatSsoAuthUser, getAppClaim } from "@/utils/formatter"
+import { formatSsoAuthUser, getAppClaim } from "@gorth-com/structure/utils/formatter"
 import { rawGetUserByExternalId } from "@/models/user"
 import {
   rawReadAppIdentity,
   rawReadAppCredentials,
 } from "@/models/session"
 import { assertSameOrigin, assertSessionReadOrigin } from "@/lib/auth/config"
-import type { ApiEnv } from "@/utils/interface"
+import type { Binding } from "@/modules/utils/interface"
 
 export function requireAuth(
   options: {
@@ -25,7 +25,7 @@ export function requireAuth(
     requiredScopes?: string[]
     allowGuestOnMissingSession?: boolean
   } = {}
-): MiddlewareHandler<ApiEnv> {
+): MiddlewareHandler<Binding> {
   return async (context, next) => {
     const mutation = !["GET", "HEAD", "OPTIONS"].includes(context.req.method)
     const requiredScopes = options.requiredScopes ?? [

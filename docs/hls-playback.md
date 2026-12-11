@@ -2,15 +2,15 @@
 
 ## Required backend policy configuration
 
-HLS bypasses Media transcoding, not moderation. Public catalog/detail/playback must still query Insight using a confidential backend OAuth client. Configure `NEXT_OAUTH_INSIGHT_AUDIENCE` (local example: `http://localhost:5058`), `NEXT_OAUTH_CLIENT_ID`, `NEXT_OAUTH_CLIENT_SECRET` and the existing token endpoint method. The client must already be registered at SSO for the Insight resource and `video:insight:policy` scope. The public Generic OAuth login client cannot replace it. Restart the app after configuration.
+HLS bypasses Media transcoding, not moderation. Public catalog/detail/playback must still query Insight using a confidential backend OAuth client. Configure the registered Insight resource in `/admin/service/insight`. The client must already be registered at SSO for the Insight resource and `video:insight:policy` scope. The public Generic OAuth login client cannot replace it. Restart the app after configuration.
 
 `insight_policy_not_configured` returns 503 when these required settings are absent. Server logs `[video/platform/config]` list missing/invalid variable names only, never credential values. This does not authorize skipping policy checks or returning an empty moderation response. Configuration of the actual confidential client is an operator prerequisite; code does not create SSO clients or read private env files.
 
 ## Registering HLS sources
 
-GorBox supports existing HTTPS `.m3u8` sources alongside Media uploads. No schema migration or auth change is needed.
+GorBox supports existing HTTPS `.m3u8` sources alongside Media uploads. Apply the `external_origin` migration before registering HLS sources.
 
-1. Configure server `NEXT_VIDEO_HLS_ORIGINS` with exact, trusted public HTTPS origins, comma separated, for example `https://cdn.example.com,https://video.example.com`. Restart the app after changes. Empty configuration rejects HLS registration/delivery. Only operators should configure this list; it authorizes server GET requests to these destinations.
+1. Add each approved public HTTPS origin to `external_origin.url` in the Video database, such as `https://cdn.example.com`. Only enabled rows with no deletion timestamp authorize server GET requests. Changes apply on the next request.
 2. Open Creator Studio as a channel editor/owner or app administrator. In the HLS form, enter a URL or leave it blank to reuse the newest saved `video_asset.url`. Supply the actual duration in seconds (1–7200).
 3. Select **Validate HLS source**. The backend checks edit permission and version before probing, then checks them again in the transaction. Existing Media-backed videos cannot be replaced through this endpoint.
 4. Registration sets the video to **ready + draft**, never public automatically. Publish with the existing publish controls. Existing imported draft/errored rows remain unchanged until explicitly registered/published.

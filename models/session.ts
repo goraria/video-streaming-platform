@@ -16,9 +16,9 @@ import { getDatabase } from "@/database"
 import { accountTable, sessionTable, userTable } from "@/database/auth"
 import { rawIsSsoSessionRevoked } from "@/models/revocation"
 import { rawGetSsoUserInfo } from "@/services/sso-userinfo"
-import { oauthAudience } from "@/utils/environment"
-import type { AppSessionCredentials } from "@/utils/interface"
-import { logAuthFailure } from "@/utils/auth-diagnostics"
+import { appUrl } from "@/utils/environment"
+import type { AppSessionCredentials } from "@/modules/utils/interface"
+import { logAuthFailure } from "@gorth-com/structure/modules/auth/server/diagnostics"
 
 export async function rawReadAppIdentity(incoming: Headers) {
   let stage = "native-session"
@@ -100,7 +100,7 @@ export async function rawReadAppCredentials(
       jwksUrl: new URL("/auth/jwks", config.ssoOrigin).href,
       verifyOptions: {
         issuer: config.issuer,
-        audience: new URL(oauthAudience).origin,
+        audience: new URL(appUrl).origin,
         typ: "at+jwt",
         algorithms: ["RS256", "ES256", "EdDSA"],
         requiredClaims: ["iss", "aud", "sub", "iat", "exp"],

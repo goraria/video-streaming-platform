@@ -1,19 +1,21 @@
 import "server-only"
-import { sql, and, desc, eq, isNull, ne, count, type SQL } from "drizzle-orm"
+import { sql, and, asc, desc, eq, isNull, isNotNull, ne, count, exists, notExists, or, inArray, lte, lt, type SQL, type SQLWrapper } from "drizzle-orm"
+import { alias, QueryBuilder } from "drizzle-orm/pg-core"
 import { getDatabase, type Database } from "@/database"
 import { rawGetStoredHls } from "@/models/video-asset"
-import { rawVideoRows, rawVideoError, rawCheckVideoAccess, rawCheckVideoChannel, rawEnqueueVideoEvent, type VideoActor, type VideoRecord } from "@/models/index"
+import { rawVideoRows, rawVideoSelection, rawVideoError, rawCheckVideoAccess, rawCheckVideoChannel, rawEnqueueVideoEvent, type VideoActor, type VideoRecord } from "@/models/index"
 import { rawVideoPlatform } from "@/services/gorbox-platform"
 import { channelInput, videoInput, videoEditInput, publishInput, attachInput, pageInput, captionInput, mediaDeliveryResult } from "@/schemas/gorbox"
 import { z } from "@gorth-com/structure/cores/zod"
 import { rawFilterVideoPolicy } from "@/services/gorbox-policy"
-import { channelsTable, videoAssetsTable, videoDailyStatsTable, videoImagesTable, videosTable, videoTagsTable, videoType } from "@/database/schema"
+import { channelsTable, channelMembersTable, userTable, videoAssetsTable, videoDailyStatsTable, videoImagesTable, videosTable, videoTagsTable, videoType, externalOriginTable, episodesTable, seasonsTable, seriesTable, videoCategoriesTable, categoriesTable, moviesTable, videoCaptionsTable, tagsTable } from "@/database/schema"
 import { createCrudRepository, crudKey, type CrudActor, type CrudListOptions, value } from "@/database/crud"
 import { requireChannelManager, requireVideoManager } from "@/database/access"
 
 export async function rawGetMyVideoChannel(actor: VideoActor) {
   const [c] = await rawVideoRows(
-    sql`SELECT id,handle,name,description,avatar_url AS "avatarUrl",banner_url AS "bannerUrl",visibility FROM channel WHERE owner_user_id=${actor.id}::uuid ORDER BY created_at,id LIMIT 1`
+    getDatabase().select({id:channelsTable.id,handle:channelsTable.handle,name:channelsTable.name,description:channelsTable.description,avatarUrl:channelsTable.avatarUrl,bannerUrl:channelsTable.bannerUrl,visibility:channelsTable.visibility})
+      .from(channelsTable).where(eq(channelsTable.ownerUserId,actor.id)).orderBy(asc(channelsTable.createdAt),asc(channelsTable.id)).limit(1)
   )
   if (!c) rawVideoError(404, "channel_not_found")
   return { data: c }
@@ -36,22 +38,24 @@ export async function rawManageVideoChannel(
     if (p.userId === c.owner_user_id)
       rawVideoError(403, "owner_role_immutable")
     if (p.role === null)
-      await tx.execute(
-        sql`DELETE FROM channel_member WHERE channel_id=${id}::uuid AND user_id=${p.userId}::uuid`
-      )
+      await tx.delete(channelMembersTable).where(and(eq(channelMembersTable.channelId,id),eq(channelMembersTable.userId,p.userId)))
     else
-      await tx.execute(
-        sql`INSERT INTO channel_member(channel_id,user_id,role) VALUES (${id}::uuid,${p.userId}::uuid,${p.role}) ON CONFLICT(channel_id,user_id) DO UPDATE SET role=EXCLUDED.role`
-      )
+      await tx.insert(channelMembersTable).values({channelId:id,userId:p.userId,role:p.role})
+        .onConflictDoUpdate({target:[channelMembersTable.channelId,channelMembersTable.userId],set:{role:p.role}})
     return { saved: true }
   })
 }
 
 export async function rawGetVideoChannel(handle: string) {
+  const database = getDatabase()
+  const readyAsset = exists(database.select({id:videoAssetsTable.id}).from(videoAssetsTable).where(and(eq(videoAssetsTable.videoId,videosTable.id),eq(videoAssetsTable.status,"ready"),sql`${videoAssetsTable.metadata}->>'source'='external-hls'`)))
+  const publicVideos = database.select({value:sql<number>`count(*)::int`}).from(videosTable).where(and(eq(videosTable.channelId,channelsTable.id),eq(videosTable.status,"ready"),eq(videosTable.visibility,"public"),isNull(videosTable.deletedAt),or(isNotNull(videosTable.mediaAssetId),readyAsset),lte(videosTable.publishedAt,sql`now()`)))
+  const publicViews = database.select({value:sql`coalesce(sum(${videosTable.viewCount}),0)::bigint`}).from(videosTable).where(and(eq(videosTable.channelId,channelsTable.id),isNull(videosTable.deletedAt),eq(videosTable.visibility,"public"),eq(videosTable.status,"ready")))
   const [c] = await rawVideoRows<
     Record<string, unknown> & { id: unknown; owner_subject: unknown }
   >(
-    sql`SELECT c.id,c.handle,c.name,c.description,c.avatar_url AS "avatarUrl",c.banner_url AS "bannerUrl",c.created_at AS "createdAt",u.external_user_id AS owner_subject,0 AS subscribers,(SELECT count(*)::int FROM video v WHERE v.channel_id=c.id AND v.status='ready' AND v.visibility='public' AND v.deleted_at IS NULL AND (v.media_asset_id IS NOT NULL OR EXISTS(SELECT 1 FROM video_asset hls WHERE hls.video_id=v.id AND hls.status='ready' AND hls.metadata->>'source'='external-hls')) AND v.published_at<=now()) AS videos,(SELECT coalesce(sum(view_count),0)::bigint FROM video v WHERE v.channel_id=c.id AND v.deleted_at IS NULL AND v.visibility='public' AND v.status='ready') AS views FROM channel c JOIN "user" u ON u.id=c.owner_user_id WHERE c.handle=${handle} AND c.visibility='public' AND u.status='active' AND u.deleted_at IS NULL`
+    database.select({id:channelsTable.id,handle:channelsTable.handle,name:channelsTable.name,description:channelsTable.description,avatarUrl:channelsTable.avatarUrl,bannerUrl:channelsTable.bannerUrl,createdAt:channelsTable.createdAt,owner_subject:userTable.externalUserId,subscribers:sql`0`,videos:sql`(${publicVideos})`,views:sql`(${publicViews})`})
+      .from(channelsTable).innerJoin(userTable,eq(userTable.id,channelsTable.ownerUserId)).where(and(eq(channelsTable.handle,handle),eq(channelsTable.visibility,"public"),eq(userTable.status,"active"),isNull(userTable.deletedAt)))
   )
   if (!c || !(await rawFilterVideoPolicy([c])).length)
     rawVideoError(404, "channel_not_found")
@@ -77,12 +81,13 @@ export function rawVideoDto(v: Record<string, unknown>) {
       id: v.id,
       type: v.type,
       title: v.title,
+      originalTitle: v.original_title ?? null,
       description: v.description,
       duration: Number(v.duration),
       publishedAt: v.published_at,
       thumbnailUrl: v.media_asset_id
         ? `/catalog/video/${v.id}/thumbnail`
-        : null,
+        : (v.thumbnail_url as string | null | undefined) ?? null,
       views: Number(v.view_count ?? 0),
       languageCode: v.language_code,
       ageRating: v.age_rating,
@@ -97,16 +102,39 @@ export function rawVideoDto(v: Record<string, unknown>) {
   }
 }
 
+export function rawTrustedArtwork(column: SQLWrapper) {
+  const origin = getDatabase().select({id:externalOriginTable.id}).from(externalOriginTable)
+    .where(and(eq(externalOriginTable.url,sql`substring(${column} from '^https://[^/?#@]+')`),eq(externalOriginTable.enabled,true),isNull(externalOriginTable.deletedAt)))
+  return or(sql`${column} like '/media/%'`,exists(origin))!
+}
+export const rawCatalogThumbnail = (videoId: SQLWrapper) => {
+  const database = getDatabase()
+  const readyAsset = database.select({id:videoAssetsTable.id}).from(videoAssetsTable).where(and(eq(videoAssetsTable.videoId,videoImagesTable.videoId),eq(videoAssetsTable.status,"ready"),sql`${videoAssetsTable.metadata}->>'source'='external-hls'`))
+  const query = database.select({url:videoImagesTable.url}).from(videoImagesTable)
+    .where(and(eq(videoImagesTable.videoId,videoId),eq(videoImagesTable.type,"thumbnail"),rawTrustedArtwork(videoImagesTable.url),exists(readyAsset)))
+    .orderBy(desc(videoImagesTable.isDefault),asc(videoImagesTable.createdAt),asc(videoImagesTable.id)).limit(1)
+  return sql<string|null>`(${query})`
+}
+
 export async function rawListVideoCatalog(raw: unknown) {
   const p = pageInput.parse(raw)
-  const condition = sql`v.deleted_at IS NULL AND v.visibility='public' AND v.status='ready' AND (v.media_asset_id IS NOT NULL OR EXISTS(SELECT 1 FROM video_asset hls WHERE hls.video_id=v.id AND hls.status='ready' AND hls.metadata->>'source'='external-hls')) AND v.published_at<=now() AND c.visibility='public' AND u.status='active' AND u.deleted_at IS NULL
- AND NOT EXISTS(SELECT 1 FROM episode e JOIN season se ON se.id=e.season_id JOIN series s ON s.id=e.series_id WHERE e.video_id=v.id AND (s.deleted_at IS NOT NULL OR se.deleted_at IS NOT NULL OR s.visibility NOT IN('public','unlisted') OR se.visibility NOT IN('public','unlisted')))
- AND (${p.type ?? null}::text IS NULL OR v.type::text=${p.type ?? null}) AND (${p.language ?? null}::text IS NULL OR v.language_code=${p.language ?? null})
- AND (${p.channel ?? null}::text IS NULL OR c.handle=${p.channel ?? null}) AND (${p.q}='' OR strpos(lower(v.title||' '||coalesce(v.description,'')),lower(${p.q}))>0)`
+  const database = getDatabase()
+  const readyAsset = database.select({id:videoAssetsTable.id}).from(videoAssetsTable).where(and(eq(videoAssetsTable.videoId,videosTable.id),eq(videoAssetsTable.status,"ready"),sql`${videoAssetsTable.metadata}->>'source'='external-hls'`))
+  const hiddenParent = database.select({id:episodesTable.id}).from(episodesTable).innerJoin(seasonsTable,eq(seasonsTable.id,episodesTable.seasonId)).innerJoin(seriesTable,eq(seriesTable.id,episodesTable.seriesId))
+    .where(and(eq(episodesTable.videoId,videosTable.id),or(isNotNull(seriesTable.deletedAt),isNotNull(seasonsTable.deletedAt),sql`${seriesTable.visibility} not in ('public','unlisted')`,sql`${seasonsTable.visibility} not in ('public','unlisted')`)))
+  const category = database.select({id:categoriesTable.id}).from(videoCategoriesTable).innerJoin(categoriesTable,eq(categoriesTable.id,videoCategoriesTable.categoryId))
+    .where(and(eq(videoCategoriesTable.videoId,videosTable.id),eq(categoriesTable.slug,p.category??""),eq(categoriesTable.isActive,true)))
+  const condition = and(isNull(videosTable.deletedAt),eq(videosTable.visibility,"public"),eq(videosTable.status,"ready"),or(isNotNull(videosTable.mediaAssetId),exists(readyAsset)),lte(videosTable.publishedAt,sql`now()`),
+    eq(channelsTable.visibility,"public"),eq(userTable.status,"active"),isNull(userTable.deletedAt),notExists(hiddenParent),
+    p.type ? eq(videosTable.type,p.type):undefined,p.language?eq(videosTable.languageCode,p.language):undefined,p.channel?eq(channelsTable.handle,p.channel):undefined,
+    p.q?sql`strpos(lower(${videosTable.title}||' '||coalesce(${videosTable.description},'')),lower(${p.q}))>0`:undefined,
+    p.family==="true"?eq(videosTable.ageRating,"all"):undefined,p.category?exists(category):undefined)
   const candidates = await rawVideoRows<
     Record<string, unknown> & { id: unknown; owner_subject: unknown }
   >(
-    sql`SELECT v.*,c.name AS channel_name,c.handle,c.avatar_url,u.external_user_id AS owner_subject,count(*) OVER() AS total FROM video v JOIN channel c ON c.id=v.channel_id JOIN "user" u ON u.id=c.owner_user_id WHERE ${condition} AND (${p.family ?? "false"}='false' OR v.age_rating='all') AND (${p.category ?? null}::text IS NULL OR EXISTS(SELECT 1 FROM video_category vc JOIN category cat ON cat.id=vc.category_id WHERE vc.video_id=v.id AND cat.slug=${p.category ?? null} AND cat.is_active)) ORDER BY v.published_at DESC,v.id DESC LIMIT ${p.limit} OFFSET ${p.offset}`
+    database.select({...rawVideoSelection(videosTable),channel_name:channelsTable.name,handle:channelsTable.handle,avatar_url:channelsTable.avatarUrl,owner_subject:userTable.externalUserId,thumbnail_url:rawCatalogThumbnail(videosTable.id),total:sql`count(*) over()`})
+      .from(videosTable).innerJoin(channelsTable,eq(channelsTable.id,videosTable.channelId)).innerJoin(userTable,eq(userTable.id,channelsTable.ownerUserId)).where(condition)
+      .orderBy(desc(videosTable.publishedAt),desc(videosTable.id)).limit(p.limit).offset(p.offset)
   )
   const data = await rawFilterVideoPolicy(candidates)
   const total = Number(candidates[0]?.total ?? 0)
@@ -125,16 +153,37 @@ export async function rawListVideoCatalog(raw: unknown) {
 
 export async function rawGetVideoDetail(
   id: string,
-  actor: VideoActor | null
+  actor: VideoActor | null,
+  movieInfo = false
 ) {
+  if (movieInfo) {
+    const [movie] = await rawVideoRows<{ video_id: string }>(
+      getDatabase().select({video_id:moviesTable.videoId}).from(moviesTable).where(eq(moviesTable.id,id))
+    )
+    if (movie) id = movie.video_id
+  }
   const v = await rawCheckVideoAccess(id, actor)
+  const [captions, artwork, metadata] = await Promise.all([
+    rawVideoRows(
+      getDatabase().select({id:videoCaptionsTable.id,language:videoCaptionsTable.languageCode,label:videoCaptionsTable.label})
+        .from(videoCaptionsTable).where(and(eq(videoCaptionsTable.videoId,id),eq(videoCaptionsTable.status,"ready"),isNotNull(videoCaptionsTable.vtt)))
+    ),
+    v.media_asset_id
+      ? []
+      : rawVideoRows(getDatabase().select({thumbnail_url:rawCatalogThumbnail(sql`${id}::uuid`)}).from(sql`(values (1)) as scalar_scope(value)`)),
+    movieInfo
+      ? rawVideoRows(getDatabase().select({tagline:moviesTable.tagline,release_date:moviesTable.releaseDate,country_code:moviesTable.countryCode,
+          categories:sql`array(${getDatabase().select({name:categoriesTable.name}).from(videoCategoriesTable).innerJoin(categoriesTable,eq(categoriesTable.id,videoCategoriesTable.categoryId)).where(and(eq(videoCategoriesTable.videoId,videosTable.id),eq(categoriesTable.isActive,true))).orderBy(desc(videoCategoriesTable.isPrimary),asc(categoriesTable.name))})`,
+          tags:sql`array(${getDatabase().select({name:tagsTable.name}).from(videoTagsTable).innerJoin(tagsTable,eq(tagsTable.id,videoTagsTable.tagId)).where(eq(videoTagsTable.videoId,videosTable.id)).orderBy(asc(tagsTable.name))})`,
+        }).from(videosTable).leftJoin(moviesTable,eq(moviesTable.videoId,videosTable.id)).where(eq(videosTable.id,id)))
+      : [],
+  ])
   return {
     data: {
-      ...rawVideoDto(v),
-      captions: await rawVideoRows(
-        sql`SELECT id,language_code AS language,label FROM video_caption WHERE video_id=${id}::uuid AND status='ready' AND vtt IS NOT NULL`
-      ),
+      ...rawVideoDto({ ...v, thumbnail_url: artwork[0]?.thumbnail_url }),
+      captions,
       version: v.version,
+      ...(movieInfo ? { movie: metadata[0] } : {}),
     },
   }
 }
@@ -175,7 +224,7 @@ export async function rawCreateVideoChannel(
 ) {
   const p = channelInput.parse(raw)
   const [row] = await rawVideoRows(
-    sql`INSERT INTO channel(owner_user_id,handle,name,description) VALUES (${actor.id}::uuid,${p.handle},${p.name},${p.description}) RETURNING *`
+    getDatabase().insert(channelsTable).values({ownerUserId:actor.id,handle:p.handle,name:p.name,description:p.description}).returning(rawVideoSelection(channelsTable))
   )
   return { data: row }
 }
@@ -183,10 +232,15 @@ export async function rawCreateVideoChannel(
 export async function rawListVideoStudio(actor: VideoActor) {
   return {
     data: await rawVideoRows(
-      sql`SELECT v.*,c.name AS channel_name,c.handle FROM video v JOIN channel c ON c.id=v.channel_id LEFT JOIN channel_member m ON m.channel_id=c.id AND m.user_id=${actor.id}::uuid WHERE v.deleted_at IS NULL AND (c.owner_user_id=${actor.id}::uuid OR m.role IN ('owner','admin','editor')) ORDER BY v.updated_at DESC LIMIT 100`
+      getDatabase().select({...rawVideoSelection(videosTable),channel_name:channelsTable.name,handle:channelsTable.handle}).from(videosTable)
+        .innerJoin(channelsTable,eq(channelsTable.id,videosTable.channelId)).leftJoin(channelMembersTable,and(eq(channelMembersTable.channelId,channelsTable.id),eq(channelMembersTable.userId,actor.id)))
+        .where(and(isNull(videosTable.deletedAt),or(eq(channelsTable.ownerUserId,actor.id),inArray(channelMembersTable.role,["owner","admin","editor"]))))
+        .orderBy(desc(videosTable.updatedAt)).limit(100)
     ),
     channels: await rawVideoRows(
-      sql`SELECT c.* FROM channel c LEFT JOIN channel_member m ON m.channel_id=c.id AND m.user_id=${actor.id}::uuid WHERE c.owner_user_id=${actor.id}::uuid OR m.role IN ('owner','admin','editor') ORDER BY c.created_at DESC`
+      getDatabase().select(rawVideoSelection(channelsTable)).from(channelsTable)
+        .leftJoin(channelMembersTable,and(eq(channelMembersTable.channelId,channelsTable.id),eq(channelMembersTable.userId,actor.id)))
+        .where(or(eq(channelsTable.ownerUserId,actor.id),inArray(channelMembersTable.role,["owner","admin","editor"]))).orderBy(desc(channelsTable.createdAt))
     ),
   }
 }
@@ -200,8 +254,7 @@ export async function rawCreateStudioVideo(
     await rawCheckVideoChannel(actor, p.channelId, "edit", tx)
     const id = crypto.randomUUID()
     const [v] = await rawVideoRows(
-      sql`INSERT INTO video(id,channel_id,title,description,type,slug,language_code,age_rating) VALUES (${id}::uuid,${p.channelId}::uuid,${p.title},${p.description},${p.type},${id},${p.languageCode},${p.ageRating}) RETURNING *`,
-      tx
+      tx.insert(videosTable).values({id,channelId:p.channelId,title:p.title,description:p.description,type:p.type,slug:id,languageCode:p.languageCode,ageRating:p.ageRating}).returning(rawVideoSelection(videosTable))
     )
     return { data: v }
   })
@@ -216,8 +269,8 @@ export async function rawEditStudioVideo(
   return getDatabase().transaction(async (tx) => {
     await rawCheckVideoAccess(id, actor, true, tx)
     const [v] = await rawVideoRows(
-      sql`UPDATE video SET title=coalesce(${p.title ?? null},title),description=coalesce(${p.description ?? null},description),type=coalesce(${p.type ?? null}::video_type,type),language_code=coalesce(${p.languageCode ?? null},language_code),age_rating=coalesce(${p.ageRating ?? null},age_rating),version=version+1,updated_at=now() WHERE id=${id}::uuid AND version=${p.version} RETURNING *`,
-      tx
+      tx.update(videosTable).set({title:p.title,description:p.description,type:p.type,languageCode:p.languageCode,ageRating:p.ageRating,version:sql`${videosTable.version}+1`,updatedAt:sql`now()`})
+        .where(and(eq(videosTable.id,id),eq(videosTable.version,p.version))).returning(rawVideoSelection(videosTable))
     )
     if (!v) rawVideoError(409, "version_conflict")
     await rawEnqueueVideoEvent(tx, id, "index", Number(v.version))
@@ -245,8 +298,8 @@ export async function rawAttachStudioVideo(
   return getDatabase().transaction(async (tx) => {
     await rawCheckVideoAccess(id, actor, true, tx)
     const [v] = await rawVideoRows(
-      sql`UPDATE video SET media_asset_id=${p.assetId}::uuid,media_owner_subject=${actor.subject},status='processing',visibility='draft',version=version+1,updated_at=now() WHERE id=${id}::uuid AND version=${p.version} RETURNING *`,
-      tx
+      tx.update(videosTable).set({mediaAssetId:p.assetId,mediaOwnerSubject:actor.subject,status:"processing",visibility:"draft",version:sql`${videosTable.version}+1`,updatedAt:sql`now()`})
+        .where(and(eq(videosTable.id,id),eq(videosTable.version,p.version))).returning(rawVideoSelection(videosTable))
     )
     if (!v) rawVideoError(409, "version_conflict")
     return { data: v }
@@ -280,8 +333,8 @@ export async function rawRefreshStudioVideo(actor: VideoActor, id: string) {
   return getDatabase().transaction(async (tx) => {
     await rawCheckVideoAccess(id, actor, true, tx)
     const [updated] = await rawVideoRows(
-      sql`UPDATE video SET status=${state.status === "ready" ? "ready" : state.status === "failed" ? "failed" : "processing"}::video_status,duration=${Math.ceil(state.duration || 0)},version=version+1,updated_at=now() WHERE id=${id}::uuid AND version=${v.version} RETURNING *`,
-      tx
+      tx.update(videosTable).set({status:state.status==="ready"?"ready":state.status==="failed"?"failed":"processing",duration:Math.ceil(state.duration||0),version:sql`${videosTable.version}+1`,updatedAt:sql`now()`})
+        .where(and(eq(videosTable.id,id),eq(videosTable.version,v.version))).returning(rawVideoSelection(videosTable))
     )
     if (!updated) rawVideoError(409, "version_conflict")
     return { data: updated }
@@ -313,7 +366,8 @@ export async function rawPublishStudioVideo(
     await rawGetVideoDelivery(id, actor)
     if (v.type === "episode") {
       const [episode] = await rawVideoRows(
-        sql`SELECT e.id FROM episode e JOIN season se ON se.id=e.season_id JOIN series s ON s.id=e.series_id WHERE e.video_id=${id}::uuid AND s.deleted_at IS NULL AND se.deleted_at IS NULL AND s.visibility IN('public','unlisted') AND se.visibility IN('public','unlisted')`
+        getDatabase().select({id:episodesTable.id}).from(episodesTable).innerJoin(seasonsTable,eq(seasonsTable.id,episodesTable.seasonId)).innerJoin(seriesTable,eq(seriesTable.id,episodesTable.seriesId))
+          .where(and(eq(episodesTable.videoId,id),isNull(seriesTable.deletedAt),isNull(seasonsTable.deletedAt),inArray(seriesTable.visibility,["public","unlisted"]),inArray(seasonsTable.visibility,["public","unlisted"])))
       )
       if (!episode) rawVideoError(409, "published_series_episode_required")
     }
@@ -321,8 +375,9 @@ export async function rawPublishStudioVideo(
   return getDatabase().transaction(async (tx) => {
     await rawCheckVideoAccess(id, actor, true, tx)
     const [updated] = await rawVideoRows<VideoRecord>(
-      sql`UPDATE video SET visibility=${p.visibility}::video_visibility,published_at=CASE WHEN ${p.visibility} IN ('public','unlisted','private') THEN coalesce(published_at,now()) ELSE NULL END,scheduled_at=${p.scheduledAt ?? null}::timestamp,version=version+1,updated_at=now() WHERE id=${id}::uuid AND version=${p.version} RETURNING *`,
-      tx
+      tx.update(videosTable).set({visibility:p.visibility,publishedAt:["public","unlisted","private"].includes(p.visibility)?sql`coalesce(${videosTable.publishedAt},now())`:null,
+        scheduledAt:p.scheduledAt?new Date(p.scheduledAt):null,version:sql`${videosTable.version}+1`,updatedAt:sql`now()`})
+        .where(and(eq(videosTable.id,id),eq(videosTable.version,p.version))).returning(rawVideoSelection(videosTable))
     )
     if (!updated) rawVideoError(409, "version_conflict")
     await rawEnqueueVideoEvent(tx, id, "publish", updated.version)
@@ -334,8 +389,7 @@ export async function rawDeleteStudioVideo(actor: VideoActor, id: string) {
   return getDatabase().transaction(async (tx) => {
     await rawCheckVideoAccess(id, actor, true, tx)
     const [v] = await rawVideoRows(
-      sql`UPDATE video SET deleted_at=now(),visibility='private',version=version+1 WHERE id=${id}::uuid RETURNING version`,
-      tx
+      tx.update(videosTable).set({deletedAt:sql`now()`,visibility:"private",version:sql`${videosTable.version}+1`}).where(eq(videosTable.id,id)).returning({version:videosTable.version})
     )
     await rawEnqueueVideoEvent(tx, id, "delete", Number(v.version))
     return { deleted: true }
@@ -350,9 +404,8 @@ export async function rawSaveVideoCaption(
   const p = captionInput.parse(raw)
   return getDatabase().transaction(async (tx) => {
     await rawCheckVideoAccess(id, actor, true, tx)
-    await tx.execute(
-      sql`INSERT INTO video_caption(video_id,language_code,label,url,status,vtt) VALUES (${id}::uuid,${p.language},${p.label},${"/internal/catalog/video/" + id + "/caption/" + p.language},'ready',${p.vtt}) ON CONFLICT(video_id,language_code) DO UPDATE SET label=EXCLUDED.label,vtt=EXCLUDED.vtt,status='ready',updated_at=now()`
-    )
+    await tx.insert(videoCaptionsTable).values({videoId:id,languageCode:p.language,label:p.label,url:"/internal/catalog/video/"+id+"/caption/"+p.language,status:"ready",vtt:p.vtt})
+      .onConflictDoUpdate({target:[videoCaptionsTable.videoId,videoCaptionsTable.languageCode],set:{label:p.label,vtt:p.vtt,status:"ready",updatedAt:sql`now()`}})
     return { saved: true }
   })
 }
@@ -364,7 +417,8 @@ export async function rawGetVideoCaption(
 ) {
   await rawCheckVideoAccess(id, actor)
   const [c] = await rawVideoRows(
-    sql`SELECT vtt FROM video_caption WHERE video_id=${id}::uuid AND language_code=${language} AND status='ready'`
+    getDatabase().select({vtt:videoCaptionsTable.vtt}).from(videoCaptionsTable)
+      .where(and(eq(videoCaptionsTable.videoId,id),eq(videoCaptionsTable.languageCode,language),eq(videoCaptionsTable.status,"ready")))
   )
   if (!c?.vtt) rawVideoError(404, "caption_not_found")
   return String(c.vtt)
@@ -372,7 +426,9 @@ export async function rawGetVideoCaption(
 
 export async function rawReconcileVideoProcessing() {
   const [v] = await rawVideoRows(
-    sql`SELECT id,version,media_asset_id,media_owner_subject FROM video WHERE status='processing' AND media_asset_id IS NOT NULL AND deleted_at IS NULL AND updated_at<now()-interval '5 seconds' ORDER BY updated_at,id LIMIT 1`
+    getDatabase().select({id:videosTable.id,version:videosTable.version,media_asset_id:videosTable.mediaAssetId,media_owner_subject:videosTable.mediaOwnerSubject}).from(videosTable)
+      .where(and(eq(videosTable.status,"processing"),isNotNull(videosTable.mediaAssetId),isNull(videosTable.deletedAt),lt(videosTable.updatedAt,sql`now()-interval '5 seconds'`)))
+      .orderBy(asc(videosTable.updatedAt),asc(videosTable.id)).limit(1)
   )
   if (!v) return { checked: 0 }
   try {
@@ -396,8 +452,8 @@ export async function rawReconcileVideoProcessing() {
       throw new Error("invalid_processing_response")
     await getDatabase().transaction(async (tx) => {
       const [updated] = await rawVideoRows(
-        sql`UPDATE video SET status=${state.status}::video_status,duration=${state.status === "ready" ? Math.ceil(state.duration) : 0},updated_at=now(),version=version+${state.status === "processing" ? 0 : 1} WHERE id=${v.id}::uuid AND version=${v.version} AND status='processing' AND deleted_at IS NULL RETURNING version`,
-        tx
+        tx.update(videosTable).set({status:state.status as "processing"|"ready"|"failed",duration:state.status==="ready"?Math.ceil(state.duration):0,updatedAt:sql`now()`,version:sql`${videosTable.version}+${state.status==="processing"?0:1}`})
+          .where(and(eq(videosTable.id,String(v.id)),eq(videosTable.version,Number(v.version)),eq(videosTable.status,"processing"),isNull(videosTable.deletedAt))).returning({version:videosTable.version})
       )
       if (updated && state.status !== "processing")
         await rawEnqueueVideoEvent(
@@ -409,9 +465,7 @@ export async function rawReconcileVideoProcessing() {
     })
     return { checked: 1, status: state.status }
   } catch {
-    await getDatabase().execute(
-      sql`UPDATE video SET updated_at=now() WHERE id=${v.id}::uuid AND version=${v.version} AND status='processing'`
-    )
+    await getDatabase().update(videosTable).set({updatedAt:sql`now()`}).where(and(eq(videosTable.id,String(v.id)),eq(videosTable.version,Number(v.version)),eq(videosTable.status,"processing")))
     return { checked: 1, retry: true }
   }
 }
@@ -429,42 +483,21 @@ export interface RecommendationOptions {
   offset?: number
 }
 
-const recommendationThumbnailUrl = sql<string | null>`(
-  SELECT ${videoImagesTable.url}
-  FROM ${videoImagesTable}
-  WHERE ${videoImagesTable.videoId} = ${videosTable.id}
-    AND ${videoImagesTable.type} = 'thumbnail'
-  ORDER BY ${videoImagesTable.isDefault} DESC, ${videoImagesTable.createdAt} ASC
-  LIMIT 1
-)`
+const queryBuilder = new QueryBuilder()
+const recommendationThumbnailUrl = sql<string|null>`(${queryBuilder.select({url:videoImagesTable.url}).from(videoImagesTable)
+  .where(and(eq(videoImagesTable.videoId,videosTable.id),eq(videoImagesTable.type,"thumbnail")))
+  .orderBy(desc(videoImagesTable.isDefault),asc(videoImagesTable.createdAt)).limit(1)})`
 
-const recommendationPlaybackId = sql<string | null>`(
-  SELECT ${videoAssetsTable.playbackId}
-  FROM ${videoAssetsTable}
-  WHERE ${videoAssetsTable.videoId} = ${videosTable.id}
-    AND ${videoAssetsTable.status} = 'ready'
-    AND ${videoAssetsTable.playbackId} IS NOT NULL
-  ORDER BY ${videoAssetsTable.updatedAt} DESC
-  LIMIT 1
-)`
 
 const duration = sql<number>`COALESCE(
   NULLIF(${videosTable.duration}, 0),
-  (
-    SELECT NULLIF(${videoAssetsTable.duration}, 0)
-    FROM ${videoAssetsTable}
-    WHERE ${videoAssetsTable.videoId} = ${videosTable.id}
-    ORDER BY ${videoAssetsTable.updatedAt} DESC
-    LIMIT 1
-  ),
+  (${queryBuilder.select({duration:sql`nullif(${videoAssetsTable.duration},0)`}).from(videoAssetsTable)
+    .where(eq(videoAssetsTable.videoId,videosTable.id)).orderBy(desc(videoAssetsTable.updatedAt)).limit(1)}),
   0
 )`.mapWith(Number)
 
-const views = sql<number>`(
-  SELECT COALESCE(SUM(${videoDailyStatsTable.views}), 0)::int
-  FROM ${videoDailyStatsTable}
-  WHERE ${videoDailyStatsTable.videoId} = ${videosTable.id}
-)`.mapWith(Number)
+const views = sql<number>`(${queryBuilder.select({views:sql`coalesce(sum(${videoDailyStatsTable.views}),0)::int`})
+  .from(videoDailyStatsTable).where(eq(videoDailyStatsTable.videoId,videosTable.id))})`.mapWith(Number)
 
 export async function rawListVideoRecommendations({
   videoId,
@@ -511,29 +544,16 @@ export async function rawListVideoRecommendations({
     }
   }
 
-  const commonTagCount = sql<number>`(
-    SELECT COUNT(*)::int
-    FROM ${videoTagsTable} candidate_tags
-    WHERE candidate_tags.video_id = ${videosTable.id}
-      AND candidate_tags.tag_id IN (
-        SELECT source_tags.tag_id
-        FROM ${videoTagsTable} source_tags
-        WHERE source_tags.video_id = ${source.id}
-      )
-  )`.mapWith(Number)
+  const candidateTags = alias(videoTagsTable,"candidate_tags"), sourceTags = alias(videoTagsTable,"source_tags")
+  const commonTagCount = sql<number>`(${queryBuilder.select({count:sql`count(*)::int`}).from(candidateTags)
+    .where(and(eq(candidateTags.videoId,videosTable.id),inArray(candidateTags.tagId,
+      queryBuilder.select({tagId:sourceTags.tagId}).from(sourceTags).where(eq(sourceTags.videoId,source.id)))) )})`.mapWith(Number)
 
-  const commonTitleWordCount = sql<number>`(
-    SELECT COUNT(*)::int
-    FROM (
-      SELECT DISTINCT word
-      FROM regexp_split_to_table(
-        LOWER(${source.title}),
-        '[[:space:][:punct:]]+'
-      ) AS word
-      WHERE LENGTH(word) >= 2
-    ) source_words
-    WHERE LOWER(${videosTable.title}) LIKE '%' || source_words.word || '%'
-  )`.mapWith(Number)
+  const sourceWords = queryBuilder.selectDistinct({word:sql<string>`word`.as("word")})
+    .from(sql`regexp_split_to_table(lower(${source.title}), '[[:space:][:punct:]]+') as word`)
+    .where(sql`length(word)>=2`).as("source_words")
+  const commonTitleWordCount = sql<number>`(${queryBuilder.select({count:sql`count(*)::int`}).from(sourceWords)
+    .where(sql`lower(${videosTable.title}) like '%' || ${sourceWords.word} || '%'`)})`.mapWith(Number)
 
   const relevance = sql<number>`(
     CASE WHEN ${videosTable.channelId} = ${source.channelId} THEN 100 ELSE 0 END
@@ -611,36 +631,15 @@ export interface VideoFeedOptions {
   channelHandle?: string
 }
 
-const thumbnailUrl = sql<string | null>`(
-  SELECT ${videoImagesTable.url}
-  FROM ${videoImagesTable}
-  WHERE ${videoImagesTable.videoId} = ${videosTable.id}
-    AND ${videoImagesTable.type} = 'thumbnail'
-  ORDER BY ${videoImagesTable.isDefault} DESC, ${videoImagesTable.createdAt} ASC
-  LIMIT 1
-)`
+const thumbnailUrl = recommendationThumbnailUrl
 
 const playbackId = sql<string | null>`NULL`
 
 const sourceUrl = sql<string | null>`NULL`
 
-const videoDuration = sql<number>`COALESCE(
-  NULLIF(${videosTable.duration}, 0),
-  (
-    SELECT NULLIF(${videoAssetsTable.duration}, 0)
-    FROM ${videoAssetsTable}
-    WHERE ${videoAssetsTable.videoId} = ${videosTable.id}
-    ORDER BY ${videoAssetsTable.updatedAt} DESC
-    LIMIT 1
-  ),
-  0
-)`.mapWith(Number)
+const videoDuration = duration
 
-const totalViews = sql<number>`(
-  SELECT COALESCE(SUM(${videoDailyStatsTable.views}), 0)::int
-  FROM ${videoDailyStatsTable}
-  WHERE ${videoDailyStatsTable.videoId} = ${videosTable.id}
-)`.mapWith(Number)
+const totalViews = views
 
 function getPublicVideoConditions(options: VideoFeedOptions = {}) {
   const conditions: SQL[] = [
@@ -743,13 +742,14 @@ export async function rawListVideos(actor: CrudActor, options?: CrudListOptions)
 
 export async function rawRequireVideoById(
   id: string,
-  tx: Pick<Database, "execute"> = getDatabase()
+  tx: Pick<Database, "select"> = getDatabase()
 ) {
   const [v] = await rawVideoRows<VideoRecord>(
-    sql`SELECT v.*,c.name AS channel_name,c.handle,c.avatar_url,c.visibility AS channel_visibility,u.external_user_id AS owner_subject,u.status AS owner_status,u.deleted_at AS owner_deleted_at,
-    NOT EXISTS(SELECT 1 FROM episode e JOIN season se ON se.id=e.season_id JOIN series s ON s.id=e.series_id WHERE e.video_id=v.id AND (s.deleted_at IS NOT NULL OR se.deleted_at IS NOT NULL OR s.visibility NOT IN('public','unlisted') OR se.visibility NOT IN('public','unlisted'))) AS parent_visible
-    FROM video v JOIN channel c ON c.id=v.channel_id JOIN "user" u ON u.id=c.owner_user_id WHERE v.id=${id}::uuid AND v.deleted_at IS NULL`,
-    tx
+    tx.select({...rawVideoSelection(videosTable),channel_name:channelsTable.name,handle:channelsTable.handle,avatar_url:channelsTable.avatarUrl,channel_visibility:channelsTable.visibility,
+      owner_subject:userTable.externalUserId,owner_status:userTable.status,owner_deleted_at:userTable.deletedAt,
+      parent_visible:notExists(tx.select({id:episodesTable.id}).from(episodesTable).innerJoin(seasonsTable,eq(seasonsTable.id,episodesTable.seasonId)).innerJoin(seriesTable,eq(seriesTable.id,episodesTable.seriesId))
+        .where(and(eq(episodesTable.videoId,videosTable.id),or(isNotNull(seriesTable.deletedAt),isNotNull(seasonsTable.deletedAt),sql`${seriesTable.visibility} not in ('public','unlisted')`,sql`${seasonsTable.visibility} not in ('public','unlisted')`)))),
+    }).from(videosTable).innerJoin(channelsTable,eq(channelsTable.id,videosTable.channelId)).innerJoin(userTable,eq(userTable.id,channelsTable.ownerUserId)).where(and(eq(videosTable.id,id),isNull(videosTable.deletedAt)))
   )
   if (!v) rawVideoError(404, "video_not_found")
   return v
@@ -876,4 +876,33 @@ export async function rawDeleteVideo(
   } catch (error) {
     throw error
   }
+}
+
+export function rawPublicCatalogConditions() {
+  const db = getDatabase()
+  const hls = db.select({id:videoAssetsTable.id}).from(videoAssetsTable).where(and(eq(videoAssetsTable.videoId,videosTable.id),eq(videoAssetsTable.status,"ready"),sql`${videoAssetsTable.metadata}->>'source'='external-hls'`))
+  const parent = db.select({id:episodesTable.id}).from(episodesTable).innerJoin(seasonsTable,eq(seasonsTable.id,episodesTable.seasonId)).innerJoin(seriesTable,eq(seriesTable.id,episodesTable.seriesId))
+    .where(and(eq(episodesTable.videoId,videosTable.id),or(isNotNull(seriesTable.deletedAt),isNotNull(seasonsTable.deletedAt),sql`${seriesTable.visibility} not in ('public','unlisted')`,sql`${seasonsTable.visibility} not in ('public','unlisted')`)))
+  return and(isNull(videosTable.deletedAt),eq(videosTable.status,"ready"),eq(videosTable.visibility,"public"),or(isNotNull(videosTable.mediaAssetId),exists(hls)),lte(videosTable.publishedAt,sql`now()`),eq(channelsTable.visibility,"public"),eq(userTable.status,"active"),isNull(userTable.deletedAt),notExists(parent))
+}
+
+function rawPublicCatalogQuery() {
+  return getDatabase().select({...rawVideoSelection(videosTable),channel_name:channelsTable.name,handle:channelsTable.handle,avatar_url:channelsTable.avatarUrl,owner_subject:userTable.externalUserId})
+    .from(videosTable).innerJoin(channelsTable,eq(channelsTable.id,videosTable.channelId)).innerJoin(userTable,eq(userTable.id,channelsTable.ownerUserId))
+}
+
+export function rawSearchPublicVideoRows(ids: string[], type?: string, language?: string) {
+  return rawVideoRows<Record<string,unknown>&{id:unknown;owner_subject:unknown}>(rawPublicCatalogQuery().where(and(rawPublicCatalogConditions(),inArray(videosTable.id,ids),
+    type&&type!=="all"?eq(sql`${videosTable.type}::text`,type):undefined,language?eq(videosTable.languageCode,language):undefined))
+    .orderBy(desc(videosTable.publishedAt),desc(videosTable.id)))
+}
+
+export function rawRecommendPublicVideoRows(id:string, source:VideoRecord) {
+  const candidate = alias(videoTagsTable,"recommendation_candidate"), original=alias(videoTagsTable,"recommendation_source")
+  const tags = queryBuilder.select({count:count()}).from(candidate).where(and(eq(candidate.videoId,videosTable.id),inArray(candidate.tagId,queryBuilder.select({tagId:original.tagId}).from(original).where(eq(original.videoId,id)))))
+  const words = queryBuilder.selectDistinct({word:sql<string>`word`.as("word")}).from(sql`regexp_split_to_table(lower(${source.title}), '[[:space:][:punct:]]+') word`).where(sql`length(word)>=2`).as("words")
+  const commonWords = queryBuilder.select({count:count()}).from(words).where(sql`strpos(lower(${videosTable.title}),${words.word})>0`)
+  const score = sql`(case when ${videosTable.channelId}=${source.channel_id}::uuid then 100 else 0 end)+(case when ${videosTable.type}::text=${source.type} then 10 else 0 end)+(case when ${videosTable.languageCode}=${source.language_code} then 20 else 0 end)+50*(${tags})+25*(${commonWords})`
+  return rawVideoRows<Record<string,unknown>&{id:unknown;owner_subject:unknown}>(rawPublicCatalogQuery().where(and(rawPublicCatalogConditions(),ne(videosTable.id,id)))
+    .orderBy(desc(score),desc(videosTable.publishedAt),desc(videosTable.id)).limit(24))
 }

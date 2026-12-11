@@ -1,12 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest"
 import { PgDialect } from "drizzle-orm/pg-core"
+import { queryDatabase } from "./drizzle-query-fixture"
 const f = vi.hoisted(() => ({ execute: vi.fn(), platform: vi.fn(), stage: 0 }))
 vi.mock("@/database", () => ({
-  getDatabase: () => ({
-    execute: f.execute,
-    transaction: async (fn: (tx: unknown) => unknown) =>
-      fn({ execute: f.execute }),
-  }),
+  getDatabase: () => queryDatabase(f.execute),
 }))
 vi.mock("@/services/gorbox-platform", () => ({ rawVideoPlatform: f.platform }))
 import { rawDispatchVideoEvents } from "@/models/video-delivery-outbox"
@@ -16,7 +13,7 @@ beforeEach(() => {
   f.platform.mockResolvedValue({})
   f.execute.mockImplementation(async (query) => {
     const text = new PgDialect().sqlToQuery(query).sql
-    if (text.includes("UPDATE video_delivery_outbox o SET"))
+    if (text.startsWith('with "picked"'))
       return [
         {
           id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -27,7 +24,7 @@ beforeEach(() => {
           attempts: 1,
         },
       ]
-    if (text.includes("SELECT v.*,c.visibility"))
+    if (text.startsWith('select') && text.includes('"channel"."visibility"'))
       return [
         {
           id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
@@ -52,9 +49,9 @@ it("atomically leases a single outbox item and acknowledges with fencing", async
     ([q]) => new PgDialect().sqlToQuery(q).sql
   )
   expect(
-    queries.some((q) => q.includes("FOR UPDATE SKIP LOCKED LIMIT 1"))
+    queries.some((q) => q.includes("for update skip locked") && q.includes("limit"))
   ).toBe(true)
-  expect(queries.at(-1)).toContain("lease_id=")
+  expect(queries.at(-1)).toContain('"video_delivery_outbox"."lease_id" =')
   expect(f.platform).toHaveBeenCalledWith(
     "insight",
     "/insight/video/event",
@@ -65,8 +62,8 @@ it("retries a failed destination with bounded backoff and no completed acknowled
   f.platform.mockRejectedValue(new Error("offline"))
   expect(await rawDispatchVideoEvents()).toMatchObject({ failed: 1, delivered: 0 })
   const last = new PgDialect().sqlToQuery(f.execute.mock.calls.at(-1)![0])
-  expect(last.sql).toContain("error='platform_unavailable'")
-  expect(last.sql).not.toContain("completed_at=")
+  expect(last.params).toContain("platform_unavailable")
+  expect(last.sql).not.toContain('"completed_at" =')
 })
 it("deletes the search index when current visibility became private after enqueue", async () => {
   f.stage = 1

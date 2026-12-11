@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreateSeason as createSeasonServices,
   rawDeleteSeason as deleteSeasonServices,
@@ -13,7 +12,7 @@ import {
   resolveActor,
 } from "@/utils/controller"
 
-export async function actListSeasons(context: Context<ApiEnv>) {
+export async function actListSeasons(context: Event) {
   try {
     return context.json(
       await listSeasonsServices(await resolveActor(context), {
@@ -27,7 +26,7 @@ export async function actListSeasons(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetSeason(context: Context<ApiEnv>) {
+export async function actGetSeason(context: Event) {
   try {
     return context.json(
       {
@@ -43,7 +42,7 @@ export async function actGetSeason(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreateSeason(context: Context<ApiEnv>) {
+export async function actCreateSeason(context: Event) {
   try {
     return context.json(
       {
@@ -59,7 +58,7 @@ export async function actCreateSeason(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdateSeason(context: Context<ApiEnv>) {
+export async function actUpdateSeason(context: Event) {
   try {
     return context.json(
       {
@@ -76,7 +75,7 @@ export async function actUpdateSeason(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeleteSeason(context: Context<ApiEnv>) {
+export async function actDeleteSeason(context: Event) {
   try {
     return context.json(
       {

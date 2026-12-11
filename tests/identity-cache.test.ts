@@ -14,13 +14,16 @@ const fixture = vi.hoisted(() => ({
 vi.mock("@/utils/environment", () => ({
   oauthCookiePrefix: "gorth",
   authUrl: "https://sso.example.test",
-  oauthAudience: "https://chat-api.example.test",
+  appUrl: "https://chat-api.example.test",
   oauthReadScope: "video:read",
   oauthWriteScope: "video:write",
   isProduction: true,
 }))
-vi.mock("@gorth-com/structure/modules/http", () => ({
-  createFetcher: () => fixture.fetcher,
+vi.mock("@gorth-com/structure/utils/transport", () => ({
+  transport: async (...args: unknown[]) => {
+    const response = await fixture.fetcher(...args);
+    return Response.json(response.data ?? null, { status: response.status });
+  },
 }))
 vi.mock("@/models/revocation", () => ({
   rawIsSsoSessionRevoked: fixture.revocation,
@@ -223,7 +226,7 @@ it("uses the authoritative Hono session identity without a second UserInfo call 
       email: "user@example.test",
       username: null,
       image: null,
-      role: "user",
+      role: "user" as const,
       status: "active" as const,
       bannedAt: null,
       deletedAt: null,

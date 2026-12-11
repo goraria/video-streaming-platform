@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreateCategoryManagement as createCategoryServices,
   rawDeleteCategoryManagement as deleteCategoryServices,
@@ -13,7 +12,7 @@ import {
   resolveActor,
 } from "@/utils/controller"
 
-export async function actListCategories(context: Context<ApiEnv>) {
+export async function actListCategories(context: Event) {
   try {
     return context.json(
       await listCategoriesServices(await resolveActor(context), {
@@ -27,7 +26,7 @@ export async function actListCategories(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetCategory(context: Context<ApiEnv>) {
+export async function actGetCategory(context: Event) {
   try {
     return context.json(
       {
@@ -43,7 +42,7 @@ export async function actGetCategory(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreateCategory(context: Context<ApiEnv>) {
+export async function actCreateCategory(context: Event) {
   try {
     return context.json(
       {
@@ -59,7 +58,7 @@ export async function actCreateCategory(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdateCategory(context: Context<ApiEnv>) {
+export async function actUpdateCategory(context: Event) {
   try {
     return context.json(
       {
@@ -76,7 +75,7 @@ export async function actUpdateCategory(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeleteCategory(context: Context<ApiEnv>) {
+export async function actDeleteCategory(context: Event) {
   try {
     return context.json(
       {

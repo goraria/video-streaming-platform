@@ -63,15 +63,8 @@ export interface TitleDetail {
       title: string
       description: string
       duration: number
+      thumbnailUrl?: string | null
     }>
-  }>
-  comments: Array<{
-    id: string
-    name: string
-    handle: string
-    avatarUrl: string | null
-    content: string
-    publishedAt: string
   }>
   channel: {
     id: string

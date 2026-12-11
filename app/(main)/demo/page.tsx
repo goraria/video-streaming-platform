@@ -1,5 +1,7 @@
 "use client"
 
+import { ServiceHealth } from "@/components/service-health"
+
 import { useState } from "react"
 import { Button } from "@gorth-com/primitive/custom/button"
 import { Input } from "@gorth-com/primitive/default/input"
@@ -7,9 +9,9 @@ import { Textarea } from "@gorth-com/primitive/default/textarea"
 import { Label } from "@gorth-com/primitive/default/label"
 import { toast } from "@gorth-com/primitive/custom/toast"
 import { useAuth } from "@/hooks/use-auth"
-import { normalizeRequestRecord, stringifyJson } from "@/utils/formatter"
+import { normalizeRequestRecord, stringifyJson } from "@gorth-com/structure/utils/formatter"
 import { parseJsonInput } from "@/utils/input"
-import type { DemoApiRequest } from "@/utils/interface"
+import type { DemoApiRequest } from "@/modules/utils/interface"
 import { useDemoJsonMutation } from "@/queries/demo"
 
 const initialParams = {
@@ -21,14 +23,20 @@ const initialBody = {
   // enabled: true,
 }
 
-const initialHeaders = {
-  "x-demo-client": "demo-page",
-  "x-demo-feature": "endpoint",
-}
+const initialHeaders = {}
 
 const initialTimeout = 10000
 
 export default function Page() {
+  return (
+    <div className="grid min-w-0 flex-1 gap-6 p-4 md:p-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <DemoContent />
+      <ServiceHealth />
+    </div>
+  )
+}
+
+function DemoContent() {
   const {
     signingIn,
     account,
@@ -116,7 +124,7 @@ export default function Page() {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+    <div className="flex min-w-0 flex-col gap-6">
       {loading ? (
         <Button type="button" disabled>
           Loading

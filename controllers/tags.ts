@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreateTagManagement as createTagServices,
   rawDeleteTagManagement as deleteTagServices,
@@ -13,7 +12,7 @@ import {
   resolveActor,
 } from "@/utils/controller"
 
-export async function actListTags(context: Context<ApiEnv>) {
+export async function actListTags(context: Event) {
   try {
     return context.json(
       await listTagsServices(await resolveActor(context), {
@@ -27,7 +26,7 @@ export async function actListTags(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetTag(context: Context<ApiEnv>) {
+export async function actGetTag(context: Event) {
   try {
     return context.json(
       {
@@ -43,7 +42,7 @@ export async function actGetTag(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreateTag(context: Context<ApiEnv>) {
+export async function actCreateTag(context: Event) {
   try {
     return context.json(
       {
@@ -59,7 +58,7 @@ export async function actCreateTag(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdateTag(context: Context<ApiEnv>) {
+export async function actUpdateTag(context: Event) {
   try {
     return context.json(
       {
@@ -76,7 +75,7 @@ export async function actUpdateTag(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeleteTag(context: Context<ApiEnv>) {
+export async function actDeleteTag(context: Event) {
   try {
     return context.json(
       {

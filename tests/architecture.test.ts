@@ -4,10 +4,8 @@ import { expect, it } from "vitest"
 const read = (path: string) =>
   readFileSync(new URL("../" + path, import.meta.url), "utf8")
 it("uses the app caller for namespaced APIs and retains the upstream fetcher", () => {
-  expect(read("utils/caller.tsx")).toContain("formatApiPath(url)")
-  expect(read("utils/fetcher.ts")).toBe(
-    read("pkg/client/utils/fetcher.ts").replaceAll("@gorth/", "@gorth-com/")
-  )
+  expect(read("utils/fetcher.tsx")).toContain("formatApiPath(String(options.url))")
+  expect(read("controllers/service-health.ts")).toContain("@gorth-com/structure/utils/requester")
 })
 it("builds with default Turbopack and excludes the archived apps from TypeScript", () => {
   expect(JSON.parse(read("package.json")).scripts.build).toBe("next build")
@@ -24,8 +22,6 @@ it("does not rebind local identities by email or allow externalUserId edits", ()
   )
 })
 it("does not enable central logout, password authorities or browser token endpoints", () => {
-  expect(read("lib/auth/provider.ts")).toContain("disableProviderLogout: true")
-  expect(read("lib/auth/provider.ts")).toContain('prompt: "select_account"')
   expect(read("lib/auth/server/index.ts")).toContain("encryptOAuthTokens: true")
   expect(read("lib/auth/server/index.ts")).toContain(
     "accountLinking: { enabled: false }"

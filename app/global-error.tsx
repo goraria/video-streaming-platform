@@ -1,19 +1,14 @@
-"use client"
+"use client";
 
-import NotFoundPage from "@gorth-com/primitive/pages/not-found"
+import "@/styles/globals.css";
+import InternalServerErrorPage from "@gorth-com/primitive/pages/internal-server-error";
 
-export default function GlobalError({
-  error: _error,
-  reset: _reset,
-}: {
-  error: Error & { digest?: string }
-  reset: () => void
-}) {
+export default function GlobalError() {
   return (
-    <html>
-      <body>
-        <NotFoundPage />
+    <html lang="en">
+      <body className="bg-background text-foreground">
+        <InternalServerErrorPage />
       </body>
     </html>
-  )
+  );
 }

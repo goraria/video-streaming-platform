@@ -1,8 +1,8 @@
 "use client"
 
 
-import { createMutationService, defineMutation } from "@/utils/caller"
-import type { DemoApiData, DemoApiRequest } from "@/utils/interface"
+import { createMutation, defineMutation } from "@/utils/fetcher"
+import type { DemoApiData, DemoApiRequest } from "@/modules/utils/interface"
 
 const demoJsonService = defineMutation<DemoApiData, DemoApiRequest>({
   query: (arg: DemoApiRequest) => ({
@@ -11,7 +11,7 @@ const demoJsonService = defineMutation<DemoApiData, DemoApiRequest>({
     method: "POST",
     auth: false,
     credentials: "include",
-    params: arg.params,
+    query: arg.params,
     body: arg.body ?? arg.data,
     headers: arg.headers,
     timeout: arg.timeout,
@@ -21,4 +21,4 @@ const demoJsonService = defineMutation<DemoApiData, DemoApiRequest>({
   },
 })
 
-export const useDemoJsonMutation = createMutationService(demoJsonService)
+export const useDemoJsonMutation = createMutation(demoJsonService)

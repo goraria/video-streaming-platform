@@ -1,7 +1,7 @@
-"use client"
+"use client";
 
-import NotFoundPage from "@gorth-com/primitive/pages/not-found"
+import InternalServerErrorPage from "@gorth-com/primitive/pages/internal-server-error";
 
-export default function NotFound() {
-  return <NotFoundPage />
+export default function InternalServerError() {
+  return <InternalServerErrorPage />;
 }

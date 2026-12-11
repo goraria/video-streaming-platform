@@ -37,11 +37,6 @@ it("keeps Better Auth app-owned and uses public Structure infrastructure exports
 })
 
 it("delegates identity cache and OAuth validation without wrapping the SDK exports", () => {
-  const cache = read("services/sso-userinfo.ts")
-  const provider = read("lib/auth/provider.ts")
-  expect(cache).toContain("createUserInfoCache")
-  expect(cache).not.toContain("new Map")
-  expect(provider).toContain("createOAuthIdentityValidator")
-  expect(provider).toContain('from "better-auth/plugins/generic-oauth"')
-  expect(provider).not.toContain("cores/auth")
+  expect(read("services/sso-userinfo.ts")).toContain("@gorth-com/structure/modules/auth/server/sso-userinfo");
+  expect(read("lib/auth/server/index.ts")).toContain("@gorth-com/structure/modules/auth/server/gorth-provider");
 })

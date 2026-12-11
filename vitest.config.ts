@@ -13,6 +13,7 @@ export default defineConfig({
     },
   },
   test: {
+    server: { deps: { inline: [/@gorth-com\/principle/] } },
     environment: "node",
     include: ["tests/**/*.test.ts"],
     exclude:["tests/cloud/**"],

@@ -1,8 +1,7 @@
 "use client"
 import { type PropsWithChildren, useCallback, useMemo, useState } from "react"
 import { useProgress } from "@/hooks/use-progress"
-import { AuthContext } from "@/hooks/use-auth"
-import type { AuthContextValue } from "@/utils/interface"
+import { AuthContext, type AuthContextValue } from "@/hooks/use-auth"
 import {
   login as requestLogin,
   register as requestRegister,

@@ -1,5 +1,6 @@
 import "server-only"
-import { and, eq, gt, gte, isNull, lte, or, sql } from "drizzle-orm"
+import { QueryBuilder } from "drizzle-orm/pg-core"
+import { and, eq, gt, gte, inArray, isNull, lte, or } from "drizzle-orm"
 import { createRemoteJWKSet } from "@gorth-com/structure/cores/jose"
 import {
   AuthError,
@@ -32,8 +33,7 @@ export async function rawVerifyBackchannelLogoutToken(token: string) {
 export async function rawEndSsoSessions(logout: VerifiedLogout) {
   if (!logout.sid && !logout.subject) throw new AuthError("rejected")
   const subject = logout.subject
-    ? sql`${sessionTable.userId} IN
-    (SELECT ${userTable.id} FROM ${userTable} WHERE ${userTable.externalUserId} = ${logout.subject})`
+    ? inArray(sessionTable.userId, new QueryBuilder().select({id:userTable.id}).from(userTable).where(eq(userTable.externalUserId,logout.subject)))
     : undefined
   const filter = logout.sid
     ? and(eq(sessionTable.ssoSessionId, logout.sid), subject)

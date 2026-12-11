@@ -1,6 +1,6 @@
 import "server-only"
 
-import { fetcher, toWebResponse, type FetcherOptions } from "@/utils/fetcher"
+import { requester } from "@gorth-com/structure/utils/requester"
 
 const malformedImageHosts = new Set(["imgsmd.n123dx.xyz"])
 
@@ -18,16 +18,16 @@ export async function rawGetRouteMalformedRemoteImage(value: string) {
     throw new Error("unsupported_image_host")
   }
 
-  const upstream = await fetcher<ArrayBuffer>({
+  const upstream = await requester<ArrayBuffer>({
     url,
     method: "GET",
-    responseType: "arraybuffer",
+    responseType: "array-buffer",
     timeout: 15_000,
-    maxContentLength: 10 * 1024 * 1024,
-    maxRedirects: 0,
+    maxResponseBytes: 10 * 1024 * 1024,
+    redirect: "error",
     headers: { Accept: "image/webp,image/*;q=0.8" },
     cache: "no-cache",
-    validateStatus: (status) => status >= 200 && status < 300,
+    acceptStatus: (status) => status >= 200 && status < 300,
   })
 
   const encoded = Buffer.from(upstream.data).toString("utf8")
@@ -47,24 +47,4 @@ export async function rawGetRouteMalformedRemoteImage(value: string) {
       "Content-Type": dataUrl[1],
     },
   })
-}
-
-export async function rawForwardRouteRequest(options: {
-  url: URL
-  method: string
-  headers: Headers
-  body?: ArrayBuffer
-}) {
-  const response = await fetcher<ArrayBuffer, ArrayBuffer | undefined>({
-    url: options.url,
-    method: options.method as FetcherOptions["method"],
-    headers: Object.fromEntries(options.headers),
-    body: options.body,
-    redirect: "manual",
-    cache: "no-store",
-    responseType: "arraybuffer",
-    validateStatus: () => true,
-  })
-
-  return toWebResponse(response)
 }

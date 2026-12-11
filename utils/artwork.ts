@@ -52,6 +52,7 @@ export function resolveArtworkUrl(
   source: string | null | undefined,
   fallbackValue: string
 ) {
+  if (source?.startsWith("/catalog/video/")) return "/internal" + source
   if (!source || source.startsWith("/assets/logo/")) {
     return createArtworkFallbackUrl(fallbackValue)
   }

@@ -1,2 +1,5 @@
-import { VideoSaved } from "@/features/gorbox/saved"
-export default VideoSaved
+import { redirect } from "next/navigation"
+
+export default function Page() {
+  redirect("/playlist?list=save")
+}

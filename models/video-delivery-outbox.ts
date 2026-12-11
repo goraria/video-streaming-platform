@@ -1,37 +1,38 @@
 import "server-only"
-import { sql } from "drizzle-orm"
+import { and, asc, eq, exists, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm"
+import { videosTable as videos, videoAssetsTable as assets, channelsTable as channels, userTable as users, videoPlaybackSessionsTable as sessions, videoDeliveryOutboxTable as outbox, videoViewDedupTable as dedup, watchHistoryTable as history } from "@/database/schema"
 import { getDatabase } from "@/database"
-import { rawVideoRows, rawEnqueueVideoEvent, rawPubliclyPlayable } from "@/models/index"
+import { rawVideoRows, rawVideoSelection, rawEnqueueVideoEvent, rawPubliclyPlayable } from "@/models/index"
 import { rawVideoPlatform } from "@/services/gorbox-platform"
 import { appUrl } from "@/utils/environment"
 import { rawReconcileVideoProcessing } from "@/models/video"
 export async function rawDispatchVideoEvents() {
   await rawReconcileVideoProcessing()
-  await getDatabase().execute(
-    sql`DELETE FROM video_playback_session WHERE expires_at<now()`
-  )
-  await getDatabase().execute(
-    sql`DELETE FROM video_view_dedup WHERE day<current_date-31`
-  )
-  await getDatabase().execute(
-    sql`DELETE FROM watch_history WHERE last_watched_at<now()-interval '180 days'`
-  )
+  await getDatabase().delete(sessions).where(lt(sessions.expiresAt,sql`now()`))
+  await getDatabase().delete(dedup).where(lt(dedup.day,sql`current_date-31`))
+  await getDatabase().delete(history).where(lt(history.lastWatchedAt,sql`now()-interval '180 days'`))
   await getDatabase().transaction(async (tx) => {
-    const due = await rawVideoRows(
-      sql`WITH due AS(SELECT id FROM video WHERE visibility='scheduled' AND status='ready' AND (media_asset_id IS NOT NULL OR EXISTS(SELECT 1 FROM video_asset hls WHERE hls.video_id=video.id AND hls.status='ready' AND hls.metadata->>'source'='external-hls')) AND scheduled_at<=now() AND deleted_at IS NULL ORDER BY scheduled_at,id FOR UPDATE SKIP LOCKED LIMIT 20) UPDATE video v SET visibility='public',published_at=now(),version=version+1 FROM due WHERE v.id=due.id RETURNING v.id,v.version`,
-      tx
-    )
+    const selected = tx.$with("due").as(tx.select({id:videos.id}).from(videos).where(and(eq(videos.visibility,"scheduled"),eq(videos.status,"ready"),
+      or(isNotNull(videos.mediaAssetId),exists(tx.select({id:assets.id}).from(assets).where(and(eq(assets.videoId,videos.id),eq(assets.status,"ready"),sql`${assets.metadata}->>'source'='external-hls'`)))),
+      lte(videos.scheduledAt,sql`now()`),isNull(videos.deletedAt)))
+      .orderBy(asc(videos.scheduledAt),asc(videos.id)).limit(20).for("update",{skipLocked:true}))
+    const due = await tx.with(selected).update(videos).set({visibility:"public",publishedAt:sql`now()`,version:sql`${videos.version}+1`})
+      .from(selected).where(eq(videos.id,selected.id)).returning({id:videos.id,version:videos.version})
     for (const v of due)
       await rawEnqueueVideoEvent(tx, String(v.id), "publish", Number(v.version))
   })
   const lease = crypto.randomUUID()
-  const [job] = await rawVideoRows(
-    sql`WITH picked AS(SELECT id FROM video_delivery_outbox WHERE completed_at IS NULL AND attempts<20 AND available_at<=now() AND (lease_until IS NULL OR lease_until<now()) ORDER BY available_at,id FOR UPDATE SKIP LOCKED LIMIT 1) UPDATE video_delivery_outbox o SET lease_id=${lease}::uuid,lease_until=now()+interval '90 seconds',attempts=attempts+1 FROM picked WHERE o.id=picked.id RETURNING o.*`
-  )
+  const database = getDatabase()
+  const picked = database.$with("picked").as(database.select({id:outbox.id}).from(outbox).where(and(isNull(outbox.completedAt),lt(outbox.attempts,20),
+    lte(outbox.availableAt,sql`now()`),or(isNull(outbox.leaseUntil),lt(outbox.leaseUntil,sql`now()`))))
+    .orderBy(asc(outbox.availableAt),asc(outbox.id)).limit(1).for("update",{skipLocked:true}))
+  const [job] = await rawVideoRows(database.with(picked).update(outbox).set({leaseId:lease,leaseUntil:sql`now()+interval '90 seconds'`,attempts:sql`${outbox.attempts}+1`})
+    .from(picked).where(eq(outbox.id,picked.id)).returning(rawVideoSelection(outbox)))
   if (!job) return { claimed: 0, delivered: 0 }
   try {
     const [v] = await rawVideoRows(
-      sql`SELECT v.*,c.visibility AS channel_visibility,u.external_user_id,u.name AS owner_name,u.email AS owner_email FROM video v JOIN channel c ON c.id=v.channel_id JOIN "user" u ON u.id=c.owner_user_id WHERE v.id=${job.video_id}::uuid`
+      database.select({...rawVideoSelection(videos),channel_visibility:channels.visibility,external_user_id:users.externalUserId,owner_name:users.name,owner_email:users.email})
+        .from(videos).innerJoin(channels,eq(channels.id,videos.channelId)).innerJoin(users,eq(users.id,channels.ownerUserId)).where(eq(videos.id,String(job.video_id)))
     )
     let stage = Number(job.checkpoint),
       cursor = job.notification_cursor
@@ -134,14 +135,12 @@ export async function rawDispatchVideoEvents() {
         if (!cursor) stage = 3
       } else stage = 3
     }
-    await getDatabase().execute(
-      sql`UPDATE video_delivery_outbox SET checkpoint=${stage},notification_cursor=${cursor ?? null}::uuid,attempts=0,lease_id=NULL,lease_until=NULL,completed_at=${stage === 3 ? new Date().toISOString() : null}::timestamptz,error=NULL WHERE id=${job.id}::uuid AND lease_id=${lease}::uuid`
-    )
+    await database.update(outbox).set({checkpoint:stage,notificationCursor:cursor?String(cursor):null,attempts:0,leaseId:null,leaseUntil:null,
+      completedAt:stage===3?new Date():null,error:null}).where(and(eq(outbox.id,String(job.id)),eq(outbox.leaseId,lease)))
     return { claimed: 1, delivered: stage === 3 ? 1 : 0 }
   } catch {
-    await getDatabase().execute(
-      sql`UPDATE video_delivery_outbox SET error='platform_unavailable',available_at=now()+${Math.min(3600, 2 ** Number(job.attempts))}*interval '1 second',lease_id=NULL,lease_until=NULL WHERE id=${job.id}::uuid AND lease_id=${lease}::uuid`
-    )
+    await database.update(outbox).set({error:"platform_unavailable",availableAt:sql`now()+${Math.min(3600,2**Number(job.attempts))}*interval '1 second'`,leaseId:null,leaseUntil:null})
+      .where(and(eq(outbox.id,String(job.id)),eq(outbox.leaseId,lease)))
     return { claimed: 1, delivered: 0, failed: 1 }
   }
 }

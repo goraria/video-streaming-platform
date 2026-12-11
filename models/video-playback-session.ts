@@ -1,7 +1,8 @@
 import "server-only"
-import { sql } from "drizzle-orm"
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm"
+import { videosTable as videos, channelsTable as channels, videoPlaybackSessionsTable as sessions, videoDeliveryOutboxTable as outbox, videoViewDedupTable as dedup, watchHistoryTable as history } from "@/database/schema"
 import { getDatabase } from "@/database"
-import { rawCheckVideoAccess, rawIsHiddenVideoError, rawVideoRows, rawVideoError, rawEnqueueVideoEvent, type VideoActor } from "@/models/index"
+import { rawCheckVideoAccess, rawIsHiddenVideoError, rawVideoRows, rawVideoSelection, rawVideoError, rawEnqueueVideoEvent, type VideoActor } from "@/models/index"
 import { rawGetVideoDelivery } from "@/models/video"
 import { heartbeatInput, playbackQoeInput } from "@/schemas/gorbox"
 export async function rawRecordVideoQoe(
@@ -13,26 +14,25 @@ export async function rawRecordVideoQoe(
   const p = playbackQoeInput.parse(raw)
   await rawCheckVideoAccess(id, actor)
   const [s] = await rawVideoRows(
-    sql`SELECT id,extract(epoch FROM now()-created_at)*1000 AS elapsed_ms FROM video_playback_session WHERE id=${sessionId}::uuid AND video_id=${id}::uuid AND user_id=${actor.id}::uuid AND expires_at>now()`
+    getDatabase().select({id: sessions.id, elapsed_ms: sql`extract(epoch FROM now()-${sessions.createdAt})*1000`})
+      .from(sessions).where(and(eq(sessions.id, sessionId), eq(sessions.videoId, id), eq(sessions.userId, actor.id), gt(sessions.expiresAt, sql`now()`)))
   )
   if (!s) rawVideoError(404, "playback_session_not_found")
   if (p.rebufferMs > Number(s.elapsed_ms) + 1000)
     rawVideoError(400, "invalid_playback_metrics")
-  await getDatabase().execute(
-    sql`INSERT INTO video_delivery_outbox(id,video_id,kind,version,payload) VALUES(${crypto.randomUUID()}::uuid,${id}::uuid,${"qoe:" + sessionId},1,${JSON.stringify(p)}::jsonb) ON CONFLICT(video_id,kind,version) DO NOTHING`
-  )
+  await getDatabase().insert(outbox).values({id: crypto.randomUUID(), videoId: id, kind: "qoe:"+sessionId, version:1, payload:p})
+    .onConflictDoNothing({target:[outbox.videoId,outbox.kind,outbox.version]})
   return { recorded: true }
 }
 import { playbackCredit, viewThreshold } from "@/utils/gorbox-policy"
 export async function rawStartVideoPlayback(id: string, actor: VideoActor | null) {
   const delivery = await rawGetVideoDelivery(id, actor)
   const sessionId = crypto.randomUUID()
-  await getDatabase().execute(
-    sql`INSERT INTO video_playback_session(id,video_id,user_id) VALUES (${sessionId}::uuid,${id}::uuid,${actor?.id ?? null}::uuid)`
-  )
+  await getDatabase().insert(sessions).values({id:sessionId,videoId:id,userId:actor?.id??null})
   const [progress] = actor
     ? await rawVideoRows(
-        sql`SELECT last_position_seconds AS position,completed FROM watch_history WHERE user_id=${actor.id}::uuid AND video_id=${id}::uuid`
+        getDatabase().select({position:history.lastPositionSeconds, completed:history.completed}).from(history)
+          .where(and(eq(history.userId,actor.id),eq(history.videoId,id)))
       )
     : []
   return {
@@ -60,8 +60,8 @@ export async function rawHeartbeatVideoPlayback(
       counted: boolean
       elapsed: number
     }>(
-      sql`SELECT *,extract(epoch FROM clock_timestamp()-touched_at)::float AS elapsed FROM video_playback_session WHERE id=${sessionId}::uuid AND video_id=${id}::uuid AND expires_at>now() FOR UPDATE`,
-      tx
+      tx.select({...rawVideoSelection(sessions),elapsed:sql`extract(epoch FROM clock_timestamp()-${sessions.touchedAt})::float`})
+        .from(sessions).where(and(eq(sessions.id,sessionId),eq(sessions.videoId,id),gt(sessions.expiresAt,sql`now()`))).for("update")
     )
     if (!s || s.user_id !== (actor?.id ?? null))
       rawVideoError(404, "playback_session_not_found")
@@ -81,14 +81,11 @@ export async function rawHeartbeatVideoPlayback(
     let counted = s.counted
     if (actor && !counted && credited >= viewThreshold(v.duration)) {
       const inserted = await rawVideoRows(
-        sql`INSERT INTO video_view_dedup(video_id,user_id) VALUES (${id}::uuid,${actor.id}::uuid) ON CONFLICT DO NOTHING RETURNING video_id`,
-        tx
+        tx.insert(dedup).values({videoId:id,userId:actor.id}).onConflictDoNothing().returning({video_id:dedup.videoId})
       )
       counted = true
       if (inserted.length) {
-        await tx.execute(
-          sql`UPDATE video SET view_count=view_count+1 WHERE id=${id}::uuid`
-        )
+        await tx.update(videos).set({viewCount:sql`${videos.viewCount}+1`}).where(eq(videos.id,id))
         await rawEnqueueVideoEvent(
           tx,
           id,
@@ -97,23 +94,24 @@ export async function rawHeartbeatVideoPlayback(
         )
       }
     }
-    await tx.execute(
-      sql`UPDATE video_playback_session SET position=${position},credited=${credited},sequence=${p.sequence},counted=${counted},touched_at=clock_timestamp() WHERE id=${sessionId}::uuid`
-    )
+    await tx.update(sessions).set({position,credited,sequence:p.sequence,counted,touchedAt:sql`clock_timestamp()`}).where(eq(sessions.id,sessionId))
     const creditDelta = Math.max(
       0,
       Math.floor(credited) - Math.floor(Number(s.credited))
     )
     if (actor)
-      await tx.execute(
-        sql`INSERT INTO watch_history(user_id,video_id,last_position_seconds,watched_seconds,completed) VALUES (${actor.id}::uuid,${id}::uuid,${Math.floor(position)},${creditDelta},${position >= v.duration * 0.95}) ON CONFLICT(user_id,video_id) DO UPDATE SET last_position_seconds=EXCLUDED.last_position_seconds,watched_seconds=LEAST(2147483647,watch_history.watched_seconds::bigint+EXCLUDED.watched_seconds),completed=EXCLUDED.completed,last_watched_at=now(),updated_at=now()`
-      )
+      await tx.insert(history).values({userId:actor.id,videoId:id,lastPositionSeconds:Math.floor(position),watchedSeconds:creditDelta,completed:position>=v.duration*0.95})
+        .onConflictDoUpdate({target:[history.userId,history.videoId],set:{lastPositionSeconds:Math.floor(position),
+          watchedSeconds:sql`least(2147483647,${history.watchedSeconds}::bigint+${creditDelta})`,
+          completed:position>=v.duration*0.95,lastWatchedAt:sql`now()`,updatedAt:sql`now()`}})
     return { data: { position, credited, counted } }
   })
 }
 export async function rawListVideoHistory(actor: VideoActor) {
   const rows = await rawVideoRows(
-    sql`SELECT h.*,v.title,c.name AS channel_name FROM watch_history h JOIN video v ON v.id=h.video_id JOIN channel c ON c.id=v.channel_id WHERE h.user_id=${actor.id}::uuid AND v.deleted_at IS NULL ORDER BY h.last_watched_at DESC LIMIT 100`
+    getDatabase().select({...rawVideoSelection(history),title:videos.title,channel_name:channels.name}).from(history)
+      .innerJoin(videos,eq(videos.id,history.videoId)).innerJoin(channels,eq(channels.id,videos.channelId))
+      .where(and(eq(history.userId,actor.id),isNull(videos.deletedAt))).orderBy(desc(history.lastWatchedAt)).limit(100)
   )
   const data = []
   for (const row of rows) {
@@ -128,12 +126,8 @@ export async function rawListVideoHistory(actor: VideoActor) {
 }
 export async function rawClearVideoHistory(actor: VideoActor) {
   await getDatabase().transaction(async (tx) => {
-    await tx.execute(
-      sql`DELETE FROM watch_history WHERE user_id=${actor.id}::uuid`
-    )
-    await tx.execute(
-      sql`DELETE FROM video_playback_session WHERE user_id=${actor.id}::uuid`
-    )
+    await tx.delete(history).where(eq(history.userId,actor.id))
+    await tx.delete(sessions).where(eq(sessions.userId,actor.id))
   })
   return { deleted: true }
 }

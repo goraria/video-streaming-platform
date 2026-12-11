@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import { CrudError } from "@/database/crud"
 import { parsePagination } from "@/utils/controller"
 import {
@@ -23,7 +22,7 @@ function parseSearchType(value: unknown) {
   return value as SearchResultType
 }
 
-export async function actSearch(context: Context<ApiEnv>) {
+export async function actSearch(context: Event) {
   try {
     const query =
       typeof context.req.query("query") === "string"

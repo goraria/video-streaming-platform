@@ -10,22 +10,15 @@ const state = vi.hoisted(() => ({
   user: vi.fn(),
 }))
 vi.mock("@/utils/environment", () => ({
+  nodeEnv: "test",
   oauthCookiePrefix: "gorth",
   appUrl: "http://localhost:3031",
-  oauthAudience: "http://localhost:3031",
   authUrl: "https://gorth-auth.vercel.app",
   oauthClientId: "gorth-video-streaming-platform",
   oauthClientSecret: "fixture-confidential-secret",
   sessionSecret: "fixture-session-key-at-least-32-characters",
   oauthReadScope: "video:read",
   oauthWriteScope: "video:write",
-  oauthNotifyAudience: "",
-  oauthResourceAudience: "",
-  oauthDiscoveryAudience: "",
-  oauthPaymentAudience: "",
-  oauthBillingAudience: "",
-  oauthMediaAudience: "",
-  oauthInsightAudience: "",
 }))
 vi.mock("@/lib/auth/server", () => ({
   authServer: {

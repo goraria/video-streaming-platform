@@ -6,11 +6,11 @@ import {
 } from "@gorth-com/primitive/cores/tanstack/query"
 
 import {
-  caller,
-  createQueryService,
-  type CallerError,
+  fetcher,
+  createQuery,
+  type FetcherError,
   defineQuery,
-} from "@/utils/caller"
+} from "@/utils/fetcher"
 import type { VideoType } from "@/queries/videos"
 
 export type SearchResultType = VideoType | "series"
@@ -65,7 +65,7 @@ const searchService = defineQuery<SearchResponse, SearchQuery>({
     method: "GET",
     auth: false,
     unwrapData: false,
-    params: {
+    query: {
       query: input.query,
       type: input.type === "all" ? undefined : input.type,
       limit: input.limit ?? 24,
@@ -78,7 +78,7 @@ const searchService = defineQuery<SearchResponse, SearchQuery>({
   }),
 })
 
-export const useSearchQuery = createQueryService(searchService)
+export const useSearchQuery = createQuery(searchService)
 
 export function useSearchInfiniteQuery({
   query,
@@ -87,7 +87,7 @@ export function useSearchInfiniteQuery({
 }: Omit<SearchQuery, "offset">) {
   return useInfiniteQuery<
     SearchResponse,
-    CallerError,
+    FetcherError,
     InfiniteData<SearchResponse>,
     readonly ["search", string, SearchResultType | "all", number],
     number
@@ -96,13 +96,13 @@ export function useSearchInfiniteQuery({
     enabled: query.trim().length > 0,
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) =>
-      caller<SearchResponse>({
+      fetcher<SearchResponse>({
         url: "/internal/catalog/search",
         method: "GET",
         auth: false,
         unwrapData: false,
         signal,
-        params: {
+        query: {
           query,
           type: type === "all" ? undefined : type,
           limit,

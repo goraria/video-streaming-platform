@@ -6,18 +6,10 @@ import {
 } from "@gorth-com/structure/modules/auth/server"
 import {
   appUrl,
-  oauthAudience,
   authUrl,
   oauthClientId,
   oauthClientSecret,
   sessionSecret,
-  oauthNotifyAudience,
-  oauthResourceAudience,
-  oauthDiscoveryAudience,
-  oauthPaymentAudience,
-  oauthBillingAudience,
-  oauthMediaAudience,
-  oauthInsightAudience,
 } from "@/utils/environment"
 
 export function getAuthConfig() {
@@ -30,7 +22,6 @@ export function getAuthConfig() {
     NEXT_PUBLIC_AUTH_URL: authUrl,
     NEXT_OAUTH_CLIENT_ID: oauthClientId,
     NEXT_OAUTH_CLIENT_SECRET: oauthClientSecret,
-    NEXT_OAUTH_AUDIENCE: oauthAudience,
     NEXT_SESSION_SECRET: sessionSecret,
   })
     .filter(([, value]) => !value)
@@ -69,22 +60,6 @@ export function getAuthConfig() {
     clientSecret: oauthClientSecret,
     secret: sessionSecret,
     redirectUri: appOrigin + "/auth/callback/gorth",
-    resources: [
-      ...new Set(
-        [
-          oauthAudience,
-          oauthNotifyAudience,
-          oauthResourceAudience,
-          oauthDiscoveryAudience,
-          oauthPaymentAudience,
-          oauthBillingAudience,
-          oauthMediaAudience,
-          oauthInsightAudience,
-        ]
-          .filter(Boolean)
-          .map(origin)
-      ),
-    ],
   }
 }
 export function assertSameOrigin(request: Request) {

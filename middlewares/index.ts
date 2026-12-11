@@ -3,9 +3,9 @@ import { getSessionCookie } from "better-auth/cookies"
 import { requireAuth } from "@/middlewares/auth"
 import { oauthCookiePrefix } from "@/utils/environment"
 import { rawVerifyVideoBackend } from "@/services/gorbox-platform"
-import type { ApiEnv } from "@/utils/interface"
+import type { Binding } from "@/modules/utils/interface"
 
-export function videoOptionalAuth(): MiddlewareHandler<ApiEnv> {
+export function videoOptionalAuth(): MiddlewareHandler<Binding> {
   return async (c, next) => {
     if (
       c.req.header("authorization") ||
@@ -15,7 +15,7 @@ export function videoOptionalAuth(): MiddlewareHandler<ApiEnv> {
     return next()
   }
 }
-export function videoMachineAuth(storage = false): MiddlewareHandler<ApiEnv> {
+export function videoMachineAuth(storage = false): MiddlewareHandler<Binding> {
   return async (c, next) => {
     try {
       await rawVerifyVideoBackend(c.req.raw, storage)

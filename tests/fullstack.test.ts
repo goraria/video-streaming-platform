@@ -7,24 +7,17 @@ const fixture = vi.hoisted(() => ({
   database: vi.fn(),
 }))
 vi.mock("@/utils/environment", () => ({
+  nodeEnv: "test",
   oauthCookiePrefix: "gorth",
   appUrl: "http://localhost:3031",
   authUrl: "http://localhost:3000",
   oauthClientId: "gorth-video-streaming-platform",
   oauthClientSecret: "fixture-confidential-secret",
-  oauthAudience: "http://localhost:3031",
   sessionSecret: "fixture-session-secret-at-least-32-bytes",
   isProduction: false,
   rateLimitEnabled: false,
   oauthReadScope: "video:read",
   oauthWriteScope: "video:write",
-  oauthNotifyAudience: "",
-  oauthResourceAudience: "",
-  oauthDiscoveryAudience: "",
-  oauthPaymentAudience: "",
-  oauthBillingAudience: "",
-  oauthMediaAudience: "",
-  oauthInsightAudience: "",
 }))
 vi.mock("@/database", () => ({ getDatabase: fixture.database }))
 vi.mock("@/models/video", () => ({

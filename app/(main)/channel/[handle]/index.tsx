@@ -50,15 +50,9 @@ import {
   videoFeedPageSize,
   type VideoFeedItem,
 } from "@/queries/videos"
+import { channelTabs } from "@/utils/renderer"
 
-const channelTabs = [
-  { id: "home", label: "Home" },
-  { id: "videos", label: "Videos" },
-  { id: "shorts", label: "Shorts" },
-  { id: "playlists", label: "Playlists" },
-  { id: "community", label: "Community" },
-  { id: "about", label: "About" },
-]
+
 
 function toChannelVideo(item: VideoFeedItem) {
   return {

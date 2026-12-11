@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreateVideoImage as createVideoImageServices,
   rawDeleteVideoImage as deleteVideoImageServices,
@@ -13,7 +12,7 @@ import {
   resolveActor,
 } from "@/utils/controller"
 
-export async function actListVideoImages(context: Context<ApiEnv>) {
+export async function actListVideoImages(context: Event) {
   try {
     return context.json(
       await listVideoImagesServices(await resolveActor(context), {
@@ -27,7 +26,7 @@ export async function actListVideoImages(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetVideoImage(context: Context<ApiEnv>) {
+export async function actGetVideoImage(context: Event) {
   try {
     return context.json(
       {
@@ -43,7 +42,7 @@ export async function actGetVideoImage(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreateVideoImage(context: Context<ApiEnv>) {
+export async function actCreateVideoImage(context: Event) {
   try {
     return context.json(
       {
@@ -59,7 +58,7 @@ export async function actCreateVideoImage(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdateVideoImage(context: Context<ApiEnv>) {
+export async function actUpdateVideoImage(context: Event) {
   try {
     return context.json(
       {
@@ -76,7 +75,7 @@ export async function actUpdateVideoImage(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeleteVideoImage(context: Context<ApiEnv>) {
+export async function actDeleteVideoImage(context: Event) {
   try {
     return context.json(
       {

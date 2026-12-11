@@ -1,4 +1,5 @@
 import "server-only"
+import { resolvePlatformOrigin } from "@/services/platform-service"
 import {
   clientCredentialsTokenRequest,
   requestToResourceInput,
@@ -6,33 +7,24 @@ import {
   isInsufficientScopeError,
 } from "better-auth/oauth2"
 import * as env from "@/utils/environment"
-import { fetcher } from "@/utils/fetcher"
+import { requester } from "@gorth-com/structure/utils/requester"
 import { rawVideoError } from "@/models/index"
 const registry = {
-  media: env.oauthMediaAudience,
-  resource: env.oauthResourceAudience,
-  notification: env.oauthNotifyAudience,
-  discovery: env.oauthDiscoveryAudience,
-  insight: env.oauthInsightAudience,
-  insightPolicy: env.oauthInsightAudience,
-}
-const grants = new Map<string, { token: string; until: number }>()
-const audienceVariables = {
-  media: "NEXT_OAUTH_MEDIA_AUDIENCE",
-  resource: "NEXT_OAUTH_RESOURCE_AUDIENCE",
-  notification: "NEXT_OAUTH_NOTIFY_AUDIENCE",
-  discovery: "NEXT_OAUTH_DISCOVERY_AUDIENCE",
-  insight: "NEXT_OAUTH_INSIGHT_AUDIENCE",
-  insightPolicy: "NEXT_OAUTH_INSIGHT_AUDIENCE",
-  video: "NEXT_OAUTH_AUDIENCE",
+  media: "media",
+  resource: "resource",
+  notification: "notification",
+  discovery: "discovery",
+  insight: "insight",
+  insightPolicy: "insight",
 } as const
-
-export function rawAssertVideoPlatformConfiguration(
-  domain: keyof typeof audienceVariables
+const grants = new Map<string, { token: string; until: number }>()
+export async function rawAssertVideoPlatformConfiguration(
+  domain: keyof typeof registry | "video",
+  serviceOrigin?: string,
 ) {
-  const resource = domain === "video" ? env.oauthAudience : registry[domain]
+  const resource = domain === "video" ? env.appUrl : serviceOrigin ?? await resolvePlatformOrigin(registry[domain])
   const missingVariables = Object.entries({
-    [audienceVariables[domain]]: resource,
+    [domain === "video" ? "NEXT_PUBLIC_APP_URL" : `platform_service:${registry[domain]}`]: resource,
     NEXT_PUBLIC_AUTH_URL: env.authUrl,
     NEXT_OAUTH_CLIENT_ID: env.oauthClientId,
     NEXT_OAUTH_CLIENT_SECRET: env.oauthClientSecret,
@@ -54,23 +46,26 @@ export function rawAssertVideoPlatformConfiguration(
         : "backend_oauth_not_configured"
     )
   }
-  rawVideoOrigin(resource)
   rawVideoOrigin(env.authUrl)
+  return rawVideoOrigin(resource ?? "")
 }
 const pendingGrants = new Map<string, Promise<string>>()
 export async function rawVideoBackendToken(
-  domain: keyof typeof registry | "video"
+  domain: keyof typeof registry | "video",
+  serviceOrigin?: string,
 ) {
-  const cached = grants.get(domain)
+  const resource = await rawAssertVideoPlatformConfiguration(domain, serviceOrigin)
+  const key = domain + ":" + resource
+  const cached = grants.get(key)
   if (cached && cached.until > Date.now() + 30000) return cached.token
-  const pending = pendingGrants.get(domain)
+  const pending = pendingGrants.get(key)
   if (pending) return pending
-  const issued = issueVideoBackendToken(domain)
-  pendingGrants.set(domain, issued)
+  const issued = issueVideoBackendToken(domain, resource, key)
+  pendingGrants.set(key, issued)
   try {
     return await issued
   } finally {
-    pendingGrants.delete(domain)
+    pendingGrants.delete(key)
   }
 }
 export function rawVideoOrigin(raw: string) {
@@ -94,10 +89,7 @@ export function rawVideoOrigin(raw: string) {
     rawVideoError(503, "invalid_platform_origin")
   return u.origin
 }
-async function issueVideoBackendToken(domain: keyof typeof registry | "video") {
-  rawAssertVideoPlatformConfiguration(domain)
-  const cached = grants.get(domain)
-  if (cached && cached.until > Date.now() + 30000) return cached.token
+async function issueVideoBackendToken(domain: keyof typeof registry | "video", resource: string, key: string) {
   if (!env.oauthClientId || !env.oauthClientSecret)
     rawVideoError(503, "backend_oauth_not_configured")
   const endpoint = new URL("/auth/oauth2/token", rawVideoOrigin(env.authUrl)).href
@@ -116,11 +108,9 @@ async function issueVideoBackendToken(domain: keyof typeof registry | "video") {
         : domain === "insightPolicy"
           ? "video:insight:policy"
           : `video:${domain}:${domain === "media" ? "delegate" : domain === "resource" ? "read" : domain === "discovery" ? "write" : "publish"}`,
-    resource: rawVideoOrigin(
-      domain === "video" ? env.oauthAudience : registry[domain]
-    ),
+    resource,
   })
-  const response = await fetcher<{
+  const response = await requester<{
     access_token: string
     expires_in: number
     token_type: string
@@ -133,7 +123,7 @@ async function issueVideoBackendToken(domain: keyof typeof registry | "video") {
     cache: "no-store",
     redirect: "error",
     timeout: 10000,
-    validateStatus: () => true,
+    acceptStatus: () => true,
   })
   const grant = response.data
   if (response.status < 200 || response.status >= 300) {
@@ -155,7 +145,7 @@ async function issueVideoBackendToken(domain: keyof typeof registry | "video") {
     grant.expires_in > 600
   )
     rawVideoError(503, "backend_grant_unavailable")
-  grants.set(domain, {
+  grants.set(key, {
     token: grant.access_token,
     until: Date.now() + Math.min(grant.expires_in, 600) * 1000,
   })
@@ -173,21 +163,21 @@ export async function rawVideoPlatform<T>(
     path.includes("..")
   )
     rawVideoError(400, "invalid_platform_path")
-  rawAssertVideoPlatformConfiguration(domain)
-  const response = await fetcher<T>({
-    url: new URL(path, rawVideoOrigin(registry[domain])),
+  const origin = await rawAssertVideoPlatformConfiguration(domain)
+  const response = await requester<T>({
+    url: new URL(path, origin),
     method: "POST",
     body,
     headers: {
-      Authorization: `Bearer ${await rawVideoBackendToken(domain)}`,
+      Authorization: `Bearer ${await rawVideoBackendToken(domain, origin)}`,
       "Content-Type": "application/json",
     },
     cache: "no-store",
     redirect: "error",
     timeout: 15000,
-    validateStatus: () => true,
+    acceptStatus: () => true,
   })
-  if (response.status === 401) grants.delete(domain)
+  if (response.status === 401) grants.delete(domain + ":" + origin)
   if (domain === "insightPolicy" && [401, 403].includes(response.status))
     rawVideoError(503, "insight_policy_access_unavailable")
   if (response.status < 200 || response.status >= 300)
@@ -217,7 +207,7 @@ export async function rawVerifyVideoBackend(request: Request, storage = false) {
         audience: storage
           ? new URL("/internal/storage/credential", rawVideoOrigin(env.appUrl))
               .href
-          : rawVideoOrigin(env.oauthAudience),
+          : rawVideoOrigin(env.appUrl),
         typ: "at+jwt",
         algorithms: ["RS256", "ES256", "EdDSA"],
         requiredClaims: ["iss", "aud", "sub", "client_id", "iat", "exp"],

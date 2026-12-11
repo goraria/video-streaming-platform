@@ -136,9 +136,7 @@ export async function rawRecordVideoView(
 
   const counted = await getDatabase().transaction(async (transaction) => {
     const idempotencyKey = `${videoId}:${input.sessionId}`
-    await transaction.execute(
-      sql`SELECT pg_advisory_xact_lock(hashtext(${idempotencyKey}))`
-    )
+    await transaction.select({ lock: sql`pg_advisory_xact_lock(hashtext(${idempotencyKey}))` }).from(sql`(values (1)) as lock_scope(value)`)
 
     const [existing] = await transaction
       .select({ id: videoViewEventsTable.id })

@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreateVideoCategory as createVideoCategoryServices,
   rawDeleteVideoCategory as deleteVideoCategoryServices,
@@ -13,7 +12,7 @@ import {
   resolveActor,
 } from "@/utils/controller"
 
-export async function actListVideoCategories(context: Context<ApiEnv>) {
+export async function actListVideoCategories(context: Event) {
   try {
     return context.json(
       await listVideoCategoriesServices(await resolveActor(context), {
@@ -27,7 +26,7 @@ export async function actListVideoCategories(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetVideoCategory(context: Context<ApiEnv>) {
+export async function actGetVideoCategory(context: Event) {
   try {
     return context.json(
       {
@@ -43,7 +42,7 @@ export async function actGetVideoCategory(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreateVideoCategory(context: Context<ApiEnv>) {
+export async function actCreateVideoCategory(context: Event) {
   try {
     return context.json(
       {
@@ -59,7 +58,7 @@ export async function actCreateVideoCategory(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdateVideoCategory(context: Context<ApiEnv>) {
+export async function actUpdateVideoCategory(context: Event) {
   try {
     return context.json(
       {
@@ -76,7 +75,7 @@ export async function actUpdateVideoCategory(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeleteVideoCategory(context: Context<ApiEnv>) {
+export async function actDeleteVideoCategory(context: Event) {
   try {
     return context.json(
       {

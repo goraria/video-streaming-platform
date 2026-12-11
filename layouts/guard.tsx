@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation"
 
 import { LoadingScreen } from "@/features/shared/loading"
 import { useAuth } from "@/hooks/use-auth"
-import { isPublicRoute } from "@/utils/formatter"
+import { isPublicRoute } from "@gorth-com/structure/utils/formatter"
 
 export interface AuthGuardProps {
   children: ReactNode

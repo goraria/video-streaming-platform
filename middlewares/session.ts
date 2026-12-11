@@ -6,7 +6,7 @@ import { getSessionCookie } from "better-auth/cookies"
 import { AuthError } from "@gorth-com/structure/modules/auth/server"
 import { rawReadAppCredentials } from "@/models/session"
 import { assertSameOrigin, assertSessionReadOrigin } from "@/lib/auth/config"
-import type { AppSessionCredentials } from "@/utils/interface"
+import type { AppSessionCredentials } from "@/modules/utils/interface"
 
 export interface SessionEnv {
   Variables: { credentials: AppSessionCredentials }

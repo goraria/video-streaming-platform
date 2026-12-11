@@ -1,5 +1,6 @@
 import { oauthCookiePrefix } from "@/utils/environment"
 import "server-only"
+import { listOAuthPlatformResources } from "@/services/platform-service";
 import { APIError, betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { decodeJwt } from "@gorth-com/structure/cores/jose"
@@ -13,10 +14,10 @@ import {
   rateLimitTable,
 } from "@/database/auth"
 import { getAuthConfig } from "@/lib/auth/config"
-import { gorthProvider, validateGorthUser } from "@/lib/auth/provider"
+import { gorthProvider, validateGorthUser } from "@gorth-com/structure/modules/auth/server/gorth-provider"
 import { nodeEnv, sessionMaxAgeSeconds } from "@/utils/environment"
 
-function createAuth() {
+function createAuth(platformResources: string[] = []) {
   const config = getAuthConfig()
   const database = getDatabase()
   const expiresIn = Number(sessionMaxAgeSeconds ?? 2592000)
@@ -56,12 +57,10 @@ function createAuth() {
       },
     }),
     plugins: [
-      gorthProvider(
-        config.ssoOrigin,
-        config.clientId,
-        config.resources,
-        config
-      ),
+      gorthProvider(config.ssoOrigin, config.clientId, config.clientSecret, {
+        resources: [...new Set([config.origin, ...platformResources])],
+        scopes: ["video:read", "video:write"],
+      }),
     ],
     user: {
       additionalFields: {
@@ -158,6 +157,7 @@ function createAuth() {
   })
 }
 
+let signInInstance: { key: string; auth: ReturnType<typeof createAuth> } | undefined;
 let instance: ReturnType<typeof createAuth> | undefined
 export type AuthServer = ReturnType<typeof createAuth>;
 
@@ -165,7 +165,18 @@ export const authServer = {
   get api() {
     return (instance ??= createAuth()).api;
   },
-  handler(request: Request) {
+  async handler(request: Request) {
+    const pathname = new URL(request.url).pathname.replace(/\/+$/, "");
+    if (request.method === "POST" && (pathname === "/auth/sign-in/social" || pathname === "/auth/sign-in/oauth2")) {
+      try {
+        const resources = await listOAuthPlatformResources();
+        const key = JSON.stringify(resources);
+        if (signInInstance?.key !== key) signInInstance = { key, auth: createAuth(resources) };
+        return signInInstance.auth.handler(request);
+      } catch {
+        return Response.json({ error: "platform_configuration_unavailable" }, { status: 503 });
+      }
+    }
     return (instance ??= createAuth()).handler(request);
   },
 };

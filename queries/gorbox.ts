@@ -1,11 +1,11 @@
 "use client"
-import { caller } from "@/utils/caller"
+import { fetcher } from "@/utils/fetcher"
 export async function gorboxRequest<T>(
   path: string,
   method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE" = "GET",
   body?: unknown
 ): Promise<T> {
-  return caller<T>({
+  return fetcher<T>({
     url: "/internal/catalog" + path,
     method,
     body,

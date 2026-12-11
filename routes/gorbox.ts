@@ -22,11 +22,7 @@ gorboxRoutes.put(
   requireAuth(),
   controller.actManageVideoChannel
 )
-gorboxRoutes.get(
-  "/video/feed",
-  videoOptionalAuth(),
-  controller.actListVideoCatalog
-)
+gorboxRoutes.get("/video/feed", controller.actListVideoCatalog)
 gorboxRoutes.get(
   "/video/view/:id",
   videoOptionalAuth(),

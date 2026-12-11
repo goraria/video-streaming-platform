@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreateVideoTag as createVideoTagServices,
   rawDeleteVideoTag as deleteVideoTagServices,
@@ -13,7 +12,7 @@ import {
   resolveActor,
 } from "@/utils/controller"
 
-export async function actListVideoTags(context: Context<ApiEnv>) {
+export async function actListVideoTags(context: Event) {
   try {
     return context.json(
       await listVideoTagsServices(await resolveActor(context), {
@@ -27,7 +26,7 @@ export async function actListVideoTags(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetVideoTag(context: Context<ApiEnv>) {
+export async function actGetVideoTag(context: Event) {
   try {
     return context.json(
       {
@@ -43,7 +42,7 @@ export async function actGetVideoTag(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreateVideoTag(context: Context<ApiEnv>) {
+export async function actCreateVideoTag(context: Event) {
   try {
     return context.json(
       {
@@ -59,7 +58,7 @@ export async function actCreateVideoTag(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdateVideoTag(context: Context<ApiEnv>) {
+export async function actUpdateVideoTag(context: Event) {
   try {
     return context.json(
       {
@@ -76,7 +75,7 @@ export async function actUpdateVideoTag(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeleteVideoTag(context: Context<ApiEnv>) {
+export async function actDeleteVideoTag(context: Event) {
   try {
     return context.json(
       {

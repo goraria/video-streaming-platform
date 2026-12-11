@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreateWatchHistory as createWatchHistoryServices,
   rawDeleteWatchHistory as deleteWatchHistoryServices,
@@ -13,7 +12,7 @@ import {
   resolveActor,
 } from "@/utils/controller"
 
-export async function actListWatchHistory(context: Context<ApiEnv>) {
+export async function actListWatchHistory(context: Event) {
   try {
     return context.json(
       await listWatchHistoryServices(await resolveActor(context), {
@@ -27,7 +26,7 @@ export async function actListWatchHistory(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetWatchHistory(context: Context<ApiEnv>) {
+export async function actGetWatchHistory(context: Event) {
   try {
     return context.json(
       {
@@ -43,7 +42,7 @@ export async function actGetWatchHistory(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreateWatchHistory(context: Context<ApiEnv>) {
+export async function actCreateWatchHistory(context: Event) {
   try {
     return context.json(
       {
@@ -59,7 +58,7 @@ export async function actCreateWatchHistory(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdateWatchHistory(context: Context<ApiEnv>) {
+export async function actUpdateWatchHistory(context: Event) {
   try {
     return context.json(
       {
@@ -76,7 +75,7 @@ export async function actUpdateWatchHistory(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeleteWatchHistory(context: Context<ApiEnv>) {
+export async function actDeleteWatchHistory(context: Event) {
   try {
     return context.json(
       {

@@ -1,9 +1,11 @@
 import { createCrudRepository, crudKey, type CrudActor, type CrudListOptions, value } from "@/database/crud"
 import { requireSeriesManager, requireVideoManager, requireVideoViewer } from "@/database/access"
-import { episodesTable } from "@/database/schema"
+import { episodesTable, seasonsTable, videosTable } from "@/database/schema"
+import { getDatabase } from "@/database"
+import { alias } from "drizzle-orm/pg-core"
 import "server-only"
-import { sql } from "drizzle-orm"
-import { rawVideoRows, rawCheckVideoAccess, type VideoActor } from "@/models/index"
+import { and, asc, eq, gt, inArray, isNull, or } from "drizzle-orm"
+import { rawCheckVideoAccess, type VideoActor } from "@/models/index"
 
 const repository = createCrudRepository(
   "episode",
@@ -94,9 +96,18 @@ export async function rawGetNextVideoEpisode(
   actor: VideoActor | null
 ) {
   await rawCheckVideoAccess(id, actor)
-  const episodes = await rawVideoRows(
-    sql`SELECT n.video_id,v.title FROM episode e JOIN season se ON se.id=e.season_id JOIN episode n ON n.series_id=e.series_id JOIN season ns ON ns.id=n.season_id JOIN video v ON v.id=n.video_id WHERE e.video_id=${id}::uuid AND (ns.number,n.number)>(se.number,e.number) AND ns.visibility IN('public','unlisted') AND ns.deleted_at IS NULL ORDER BY ns.number,n.number LIMIT 20`
-  )
+  const nextEpisode = alias(episodesTable, "next_episode")
+  const nextSeason = alias(seasonsTable, "next_season")
+  const episodes = await getDatabase().select({ video_id: nextEpisode.videoId, title: videosTable.title })
+    .from(episodesTable)
+    .innerJoin(seasonsTable, eq(seasonsTable.id, episodesTable.seasonId))
+    .innerJoin(nextEpisode, eq(nextEpisode.seriesId, episodesTable.seriesId))
+    .innerJoin(nextSeason, eq(nextSeason.id, nextEpisode.seasonId))
+    .innerJoin(videosTable, eq(videosTable.id, nextEpisode.videoId))
+    .where(and(eq(episodesTable.videoId, id), or(gt(nextSeason.number, seasonsTable.number),
+      and(eq(nextSeason.number, seasonsTable.number), gt(nextEpisode.number, episodesTable.number))),
+      inArray(nextSeason.visibility, ["public", "unlisted"]), isNull(nextSeason.deletedAt)))
+    .orderBy(asc(nextSeason.number), asc(nextEpisode.number)).limit(20)
   for (const e of episodes) {
     try {
       await rawCheckVideoAccess(String(e.video_id), actor)

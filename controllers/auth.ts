@@ -1,7 +1,6 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import { rawSyncUser as syncUserServices } from "@/models/user"
-export async function actSyncUser(context: Context<ApiEnv>) {
+export async function actSyncUser(context: Event) {
   const auth = context.get("auth")
   if (!auth?.user) {
     return context.json({ error: "unauthorized" }, 401)
@@ -27,7 +26,7 @@ import {
   rawEndSsoSessions,
 } from "@/models/revocation"
 import { authServer } from "@/lib/auth/server"
-export async function actBackchannelLogout(context: Context<ApiEnv>) {
+export async function actBackchannelLogout(context: Event) {
   context.header("Cache-Control", "no-store")
   try {
     if (
@@ -73,9 +72,9 @@ export async function actBackchannelLogout(context: Context<ApiEnv>) {
     )
   }
 }
-export function actNativeAuth(context: Context<ApiEnv>) {
+export function actNativeAuth(context: Event) {
   return authServer.handler(context.req.raw)
 }
-export function actSyncMethodNotAllowed(context: Context<ApiEnv>) {
+export function actSyncMethodNotAllowed(context: Event) {
   return context.json({ error: "method_not_allowed" }, 405, { Allow: "POST" })
 }

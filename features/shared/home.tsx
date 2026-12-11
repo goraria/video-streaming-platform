@@ -8,7 +8,7 @@ import { MediaCarousel } from "@/components/element/media-carousel"
 import type { CatalogCardItem, VideoCategory } from "@/utils/video-types"
 import { useVideoFeedInfiniteQuery } from "@/queries/videos"
 import { formatRelativeDate, formatVideoDuration } from "@/utils/formatter"
-import { createArtworkFallbackUrl } from "@/utils/artwork"
+import { resolveArtworkUrl } from "@/utils/artwork"
 import { Button } from "@gorth-com/primitive/custom/button"
 import { Spinner } from "@gorth-com/primitive/pattern/spinner"
 
@@ -128,8 +128,7 @@ export function Home() {
         video: {
           id: item.video.id,
           title: item.video.title,
-          thumbnail:
-            item.video.thumbnailUrl ?? createArtworkFallbackUrl(item.video.id),
+          thumbnail: resolveArtworkUrl(item.video.thumbnailUrl, item.video.id),
           duration: formatVideoDuration(item.video.duration),
           publishedAt: formatRelativeDate(item.video.publishedAt),
           description: "",

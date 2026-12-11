@@ -1,11 +1,11 @@
 "use client"
 
 import {
-  createMutationService,
-  createQueryService,
+  createMutation,
+  createQuery,
   defineMutation as defineMutationService,
   defineQuery as defineQueryService,
-} from "@/utils/caller"
+} from "@/utils/fetcher"
 
 export type MediaType = "image" | "video" | "audio" | "document" | "attachment"
 export type MediaVisibility = "private" | "unlisted" | "public"
@@ -96,7 +96,7 @@ const assetListService = defineQueryService<
     url: "/external/media/asset",
     method: "GET",
     unwrapData: false,
-    params: { ...input } as Record<string, unknown>,
+    query: { ...input } as Record<string, unknown>,
   }),
 })
 
@@ -111,11 +111,11 @@ const deleteAssetService = defineMutationService<void, string>({
   invalidates: (_data, id) => [[...mediaQueryKey, "asset", id]],
 })
 
-export const useMediaAssetQuery = createQueryService(assetService)
-export const useMediaBucketQuery = createQueryService(bucketService)
-export const useMediaAssetListQuery = createQueryService(assetListService)
+export const useMediaAssetQuery = createQuery(assetService)
+export const useMediaBucketQuery = createQuery(bucketService)
+export const useMediaAssetListQuery = createQuery(assetListService)
 export const useDeleteMediaAssetMutation =
-  createMutationService(deleteAssetService)
+  createMutation(deleteAssetService)
 
 async function readJson<T>(response: Response): Promise<T> {
   let payload: T & { error?: string }

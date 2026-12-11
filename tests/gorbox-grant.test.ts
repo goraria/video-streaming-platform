@@ -1,18 +1,12 @@
 import { beforeEach, expect, it, vi } from "vitest"
 const f = vi.hoisted(() => ({ fetch: vi.fn() }))
-vi.mock("@/utils/fetcher", () => ({ fetcher: f.fetch }))
+vi.mock("@gorth-com/structure/utils/requester", () => ({ requester: f.fetch }))
 vi.mock("@/utils/environment", () => ({
   appUrl: "https://video-grant.example.test",
-  oauthAudience: "https://video-grant.example.test",
   authUrl: "https://auth-grant.example.test",
   isProduction: true,
   oauthClientId: "existing-confidential-video",
   oauthClientSecret: "fixture-server-only-secret",
-  oauthMediaAudience: "https://media-grant.example.test",
-  oauthResourceAudience: "https://resource-grant.example.test",
-  oauthNotifyAudience: "https://notify-grant.example.test",
-  oauthDiscoveryAudience: "https://discovery-grant.example.test",
-  oauthInsightAudience: "https://insight-grant.example.test",
 }))
 beforeEach(() => {
   vi.resetModules()
@@ -69,3 +63,13 @@ it.each([
     status: 503,
   })
 })
+
+vi.mock("@/services/platform-service", () => ({
+  resolvePlatformOrigin: async (endpoint: string) => ({
+    media: "https://media-grant.example.test",
+    resource: "https://resource-grant.example.test",
+    notification: "https://notify-grant.example.test",
+    discovery: "https://discovery-grant.example.test",
+    insight: "https://insight-grant.example.test",
+  } as Record<string, string>)[endpoint],
+}));

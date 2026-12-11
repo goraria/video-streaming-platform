@@ -1,10 +1,9 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 
 import { parsePagination } from "@/utils/controller"
 import { rawListVideoRecommendations as listVideoRecommendationsServices } from "@/models/video"
 
-export async function actListVideoRecommendations(context: Context<ApiEnv>) {
+export async function actListVideoRecommendations(context: Event) {
   try {
     const videoId =
       typeof context.req.query("video") === "string"

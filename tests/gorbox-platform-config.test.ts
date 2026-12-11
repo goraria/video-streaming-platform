@@ -1,32 +1,31 @@
 import { beforeEach, expect, it, vi } from "vitest";
 const fixture = vi.hoisted(() => ({
-  env: {} as Record<string, unknown>, request: vi.fn(),
+  env: {} as Record<string, unknown>, request: vi.fn(), insight: ""
 }));
 vi.mock("@/utils/environment", () => fixture.env);
-vi.mock("@/utils/fetcher", () => ({ fetcher: fixture.request }));
+vi.mock("@/services/platform-service", () => ({
+  resolvePlatformOrigin: async (endpoint: string) => endpoint === "insight" ? fixture.insight || undefined : undefined,
+}));
+vi.mock("@gorth-com/structure/utils/requester", () => ({ requester: fixture.request }));
 beforeEach(() => {
   vi.resetModules();
   fixture.request.mockReset();
+  fixture.insight = "https://insight.example";
   Object.assign(fixture.env, {
-    oauthMediaAudience: "https://media.example",
-    oauthResourceAudience: "https://resource.example",
-    oauthNotifyAudience: "https://notify.example",
-    oauthDiscoveryAudience: "https://discovery.example",
-    oauthAudience: "https://video.example",
     appUrl: "https://video.example",
     databaseUrl: "", pgPoolMax: "5",
     isProduction: true, authUrl: "https://sso.example",
-    oauthInsightAudience: "https://insight.example",
     oauthClientId: "confidential-video",
     oauthClientSecret: "private-fixture-secret",
   });
 });
 it.each([
-  ["oauthInsightAudience", "NEXT_OAUTH_INSIGHT_AUDIENCE"],
+  ["insight", "platform_service:insight"],
   ["oauthClientId", "NEXT_OAUTH_CLIENT_ID"],
   ["oauthClientSecret", "NEXT_OAUTH_CLIENT_SECRET"],
 ])("rejects missing %s before token/upstream requests and logs only variable names", async (field, variable) => {
-  fixture.env[field] = "";
+  if (field === "insight") fixture.insight = "";
+  else fixture.env[field] = "";
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const { rawVideoPlatform: videoPlatform } = await import("@/services/gorbox-platform");
   await expect(videoPlatform("insightPolicy", "/insight/video/policy", {})).rejects.toMatchObject({status:503,code:"insight_policy_not_configured"});

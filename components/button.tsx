@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
+import { channelInfoFields } from "@/utils/renderer"
 import {
   Dialog,
   DialogClose,
@@ -31,30 +32,21 @@ import {
   BellDot,
   BellOff,
   BellRing,
-  Calendar,
   CheckCircle,
   ChevronDown,
   Crown,
-  Eye,
   Flag,
   Gift,
-  Globe,
   Info,
   LinkIcon,
-  MapPin,
   MessageSquare,
   Share,
   Sparkles,
-  Users,
   UserX,
-  Video,
   X,
 } from "@gorth-com/primitive/cores/lucide"
-import {
-  CommunityButtonProps,
-  MembershipButtonProps,
-  SubscribeButtonProps,
-} from "@/utils/interface"
+import { CommunityButtonProps, MembershipButtonProps } from "@/modules/utils/interface"
+import { SubscribeButtonProps } from "@/utils/interface"
 
 export function SubscribeButton({
   defaultSubscribed = false,
@@ -259,14 +251,10 @@ export function MoreInfoButton({ channel }: { channel?: string }) {
 
   const channelDescription = channelProfile.description.join(" ")
   const channelSlug = channelProfile.handle.replace("@", "")
-  const channelMoreInfo = [
-    { icon: Globe, value: channelProfile.url },
-    { icon: MapPin, value: channelProfile.location },
-    { icon: Calendar, value: channelProfile.joined },
-    { icon: Users, value: channelProfile.subscribers },
-    { icon: Video, value: channelProfile.videos },
-    { icon: Eye, value: channelProfile.views },
-  ]
+  const channelMoreInfo = channelInfoFields.map(({ key, icon }) => ({
+    icon,
+    value: channelProfile[key],
+  }))
 
   return (
     <Dialog>

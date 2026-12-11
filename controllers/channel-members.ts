@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreateChannelMember as createChannelMemberServices,
   rawDeleteChannelMember as deleteChannelMemberServices,
@@ -13,7 +12,7 @@ import {
   resolveActor,
 } from "@/utils/controller"
 
-export async function actListChannelMembers(context: Context<ApiEnv>) {
+export async function actListChannelMembers(context: Event) {
   try {
     return context.json(
       await listChannelMembersServices(await resolveActor(context), {
@@ -27,7 +26,7 @@ export async function actListChannelMembers(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetChannelMember(context: Context<ApiEnv>) {
+export async function actGetChannelMember(context: Event) {
   try {
     return context.json(
       {
@@ -43,7 +42,7 @@ export async function actGetChannelMember(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreateChannelMember(context: Context<ApiEnv>) {
+export async function actCreateChannelMember(context: Event) {
   try {
     return context.json(
       {
@@ -59,7 +58,7 @@ export async function actCreateChannelMember(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdateChannelMember(context: Context<ApiEnv>) {
+export async function actUpdateChannelMember(context: Event) {
   try {
     return context.json(
       {
@@ -76,7 +75,7 @@ export async function actUpdateChannelMember(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeleteChannelMember(context: Context<ApiEnv>) {
+export async function actDeleteChannelMember(context: Event) {
   try {
     return context.json(
       {

@@ -5,7 +5,7 @@ import {
   type InfiniteData,
 } from "@gorth-com/primitive/cores/tanstack/query"
 
-import { caller, type CallerError } from "@/utils/caller"
+import { fetcher, type FetcherError } from "@/utils/fetcher"
 import type { VideoFeedItem } from "@/queries/videos"
 
 export const recommendationBatchSize = 8
@@ -24,7 +24,7 @@ export interface RecommendationResponse {
 export function useVideoRecommendationsInfiniteQuery(videoId?: string | null) {
   return useInfiniteQuery<
     RecommendationResponse,
-    CallerError,
+    FetcherError,
     InfiniteData<RecommendationResponse>,
     readonly ["recommendations", string | null | undefined],
     number
@@ -33,13 +33,13 @@ export function useVideoRecommendationsInfiniteQuery(videoId?: string | null) {
     enabled: Boolean(videoId),
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) =>
-      caller<RecommendationResponse>({
+      fetcher<RecommendationResponse>({
         url: "/internal/catalog/recommendation",
         method: "GET",
         auth: false,
         unwrapData: false,
         signal,
-        params: {
+        query: {
           video: videoId,
           limit: recommendationBatchSize,
           offset: pageParam,

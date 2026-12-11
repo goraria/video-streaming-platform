@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreateChannel as createChannelServices,
   rawDeleteChannel as deleteChannelServices,
@@ -15,7 +14,7 @@ import {
   resolveActor,
 } from "@/utils/controller"
 
-export async function actGetMyChannel(context: Context<ApiEnv>) {
+export async function actGetMyChannel(context: Event) {
   try {
     const actor = await resolveActor(context)
     return context.json({ data: await getMyChannelServices(actor.userId) }, 200)
@@ -27,7 +26,7 @@ export async function actGetMyChannel(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetPublicChannelByHandle(context: Context<ApiEnv>) {
+export async function actGetPublicChannelByHandle(context: Event) {
   try {
     const { handle } = normalizeParams(context.req.param())
 
@@ -49,7 +48,7 @@ export async function actGetPublicChannelByHandle(context: Context<ApiEnv>) {
   }
 }
 
-export async function actListChannels(context: Context<ApiEnv>) {
+export async function actListChannels(context: Event) {
   try {
     return context.json(
       await listChannelsServices(await resolveActor(context), {
@@ -63,7 +62,7 @@ export async function actListChannels(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetChannel(context: Context<ApiEnv>) {
+export async function actGetChannel(context: Event) {
   try {
     return context.json(
       {
@@ -79,7 +78,7 @@ export async function actGetChannel(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreateChannel(context: Context<ApiEnv>) {
+export async function actCreateChannel(context: Event) {
   try {
     return context.json(
       {
@@ -95,7 +94,7 @@ export async function actCreateChannel(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdateChannel(context: Context<ApiEnv>) {
+export async function actUpdateChannel(context: Event) {
   try {
     return context.json(
       {
@@ -112,7 +111,7 @@ export async function actUpdateChannel(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeleteChannel(context: Context<ApiEnv>) {
+export async function actDeleteChannel(context: Event) {
   try {
     return context.json(
       {

@@ -20,18 +20,15 @@ import {
   Share2,
 } from "@gorth-com/primitive/cores/lucide"
 import { cn } from "@gorth-com/primitive/cores/cn"
-import type {
-  Channel,
-  MetadataPosition,
-  Video,
-  VideoOrientation,
-  VideoProps,
-} from "@/utils/interface"
+import { useQueryClient } from "@gorth-com/primitive/cores/tanstack/query"
+import type { Channel, MetadataPosition } from "@/modules/utils/interface"
+import type { Video, VideoOrientation, VideoProps } from "@/utils/interface"
 import { formatCompactNumber } from "@/utils/formatter"
 import { createArtworkFallbackUrl, resolveArtworkUrl } from "@/utils/artwork"
 import { useAuth } from "@/hooks/use-auth"
-import { caller } from "@/utils/caller"
+import { fetcher } from "@/utils/fetcher"
 import { gorboxRequest } from "@/queries/gorbox"
+import { savedVideosQueryKey } from "@/queries/saved-videos"
 
 interface VideoDetailProps {
   channel: Channel
@@ -189,24 +186,26 @@ export function VideoDetail({
 
 export function VideoActions({ video, href }: { video: Video; href?: string }) {
   const auth = useAuth()
+  const queryClient = useQueryClient()
   async function saveLater() {
     if (!auth.authenticated) {
       auth.login("/watch?id=" + video.id)
       return
     }
     try {
-      await caller({
-        url: "/resource/bookmark/video",
+      await fetcher({
+        url: "/external/resource/bookmark/video",
         method: "PUT",
-        params: { id: video.id, list: "bookmark" },
+        query: { id: video.id, list: "bookmark" },
         body: {},
         toast: true,
       })
+      await queryClient.invalidateQueries({ queryKey: savedVideosQueryKey })
     } catch {}
   }
   async function savePlaylist() {
     if (!auth.authenticated) {
-      auth.login("/playlist")
+      auth.login("/feed/playlists")
       return
     }
     const id = window.prompt(
@@ -323,7 +322,7 @@ export function VideoThumbnail({
           }
           unoptimized={
             thumbnailSource.startsWith("http") ||
-            thumbnailSource.startsWith("/catalog/video/")
+            thumbnailSource.startsWith("/internal/catalog/video/")
           }
           onError={() => setFailedThumbnail(thumbnail)}
         />

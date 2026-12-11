@@ -21,16 +21,9 @@ import {
 } from "@/queries/search"
 import { formatRelativeDate, formatVideoDuration } from "@/utils/formatter"
 import { VideoPlaceHolder } from "@/components/video"
+import { videoSearchFilters as filters } from "@/utils/renderer"
 
-const filters: Array<{ label: string; value: SearchResultType | "all" }> = [
-  { label: "All", value: "all" },
-  { label: "Videos", value: "video" },
-  { label: "Shorts", value: "short" },
-  { label: "Movies", value: "movie" },
-  { label: "Series", value: "series" },
-  { label: "Episodes", value: "episode" },
-  { label: "Trailers", value: "trailer" },
-]
+
 
 function getResultHref(result: SearchResult) {
   return result.type === "series"

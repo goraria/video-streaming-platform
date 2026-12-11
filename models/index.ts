@@ -1,5 +1,7 @@
 import "server-only"
-import { sql, type SQL } from "drizzle-orm"
+import { and, eq, isNull, or, sql, getColumns, type Table } from "drizzle-orm"
+import type { PgColumn } from "drizzle-orm/pg-core"
+import { channelsTable as channels, channelMembersTable as members, userTable as users, videoDeliveryOutboxTable as outbox } from "@/database/schema"
 import { getDatabase, type Database } from "@/database"
 import { CrudError } from "@/database/crud"
 import { formatVideoValue } from "@/utils/video-formatter"
@@ -10,9 +12,9 @@ import { rawRequireVideoById } from "@/models/video"
 export async function rawVideoAccess(actor: VideoActor | null, raw: unknown) {
   const p = videoAccessInput.parse(raw)
   if (p.resourceType === "channel") {
-    const [row] = await rawVideoRows<{ id: unknown; owner_subject: unknown }>(
-      sql`SELECT c.id,u.external_user_id AS owner_subject FROM channel c JOIN "user" u ON u.id=c.owner_user_id WHERE c.id=${p.resourceId}::uuid AND c.visibility='public' AND u.status='active' AND u.deleted_at IS NULL`
-    )
+    const [row] = await getDatabase().select({id: channels.id, owner_subject: users.externalUserId})
+      .from(channels).innerJoin(users, eq(users.id, channels.ownerUserId))
+      .where(and(eq(channels.id, p.resourceId), eq(channels.visibility, "public"), eq(users.status, "active"), isNull(users.deletedAt)))
     if (!row || !(await rawFilterVideoPolicy([row])).length)
       rawVideoError(404, "channel_not_found")
   } else await rawCheckVideoAccess(p.resourceId, actor)
@@ -35,26 +37,29 @@ export function rawIsHiddenVideoError(error: unknown) {
   return error instanceof CrudError && [403, 404].includes(error.status)
 }
 
+export function rawVideoSelection(table: Table) {
+  return Object.fromEntries(Object.values(getColumns(table)).map(column => [column.name, column])) as Record<string, PgColumn>
+}
 export async function rawVideoRows<T = Record<string, unknown>>(
-  query: SQL,
-  tx: Pick<Database, "execute"> = getDatabase()
+  query: PromiseLike<unknown[]>,
 ): Promise<T[]> {
-  return formatVideoValue(Array.from(await tx.execute(query))) as T[]
+  return formatVideoValue(await query) as T[]
 }
 
 export async function rawCheckVideoChannel(
   actor: VideoActor,
   id: string,
   level: "edit" | "admin" = "edit",
-  tx: Pick<Database, "execute"> = getDatabase()
+  tx: Pick<Database, "select"> = getDatabase()
 ) {
   const [c] = await rawVideoRows<{
     id: string
     owner_user_id: string
     role: string
   }>(
-    sql`SELECT c.id,c.owner_user_id,m.role FROM channel c LEFT JOIN channel_member m ON m.channel_id=c.id AND m.user_id=${actor.id}::uuid WHERE c.id=${id}::uuid FOR UPDATE OF c`,
-    tx
+      tx.select({id: channels.id, owner_user_id: channels.ownerUserId, role: members.role})
+        .from(channels).leftJoin(members, and(eq(members.channelId, channels.id), eq(members.userId, actor.id)))
+        .where(eq(channels.id, id)).for("update", {of: channels})
   )
   if (!c) rawVideoError(404, "channel_not_found")
   if (
@@ -118,7 +123,7 @@ export async function rawCheckVideoAccess(
   id: string,
   actor: VideoActor | null,
   edit = false,
-  tx: Pick<Database, "execute"> = getDatabase()
+  tx: Pick<Database, "select"> = getDatabase()
 ) {
   const v = await rawRequireVideoById(id, tx)
   if (!edit && rawPubliclyPlayable(v)) {
@@ -132,20 +137,20 @@ export async function rawCheckVideoAccess(
     return v
   }
   const [allowed] = await rawVideoRows(
-    sql`SELECT c.id FROM channel c LEFT JOIN channel_member m ON m.channel_id=c.id AND m.user_id=${actor.id}::uuid WHERE c.id=${v.channel_id}::uuid AND (c.owner_user_id=${actor.id}::uuid OR m.user_id IS NOT NULL OR ${actor.isAdmin})`,
-    tx
+    tx.select({id: channels.id}).from(channels)
+      .leftJoin(members, and(eq(members.channelId, channels.id), eq(members.userId, actor.id)))
+      .where(and(eq(channels.id, v.channel_id), or(eq(channels.ownerUserId, actor.id), sql`${members.userId} is not null`, sql`${actor.isAdmin}`)))
   )
   if (!allowed) rawVideoError(404, "video_not_found")
   return v
 }
 
 export async function rawEnqueueVideoEvent(
-  tx: Pick<Database, "execute">,
+  tx: Pick<Database, "insert">,
   videoId: string,
   kind: string,
   version: number
 ) {
-  await tx.execute(
-    sql`INSERT INTO video_delivery_outbox(id,video_id,kind,version) VALUES (${crypto.randomUUID()}::uuid,${videoId}::uuid,${kind},${version}) ON CONFLICT(video_id,kind,version) DO NOTHING`
-  )
+  await tx.insert(outbox).values({id: crypto.randomUUID(), videoId, kind, version})
+    .onConflictDoNothing({target: [outbox.videoId, outbox.kind, outbox.version]})
 }

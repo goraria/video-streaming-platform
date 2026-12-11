@@ -1,8 +1,19 @@
 import {
-  SquareUser,
-  Home,
+  Bolt,
+  BookOpen,
+  Bot,
+  Frame,
   LifeBuoy,
+  Map,
+  PieChart,
   Send,
+  Settings2,
+  SquareTerminal,
+  Home,
+  LayoutDashboard,
+  Globe,
+  Server,
+  SquareUser,
   History,
   ListVideo,
   Clock,
@@ -13,7 +24,6 @@ import {
   Newspaper,
   SportShoe,
   BadgeCheck,
-  Bolt,
   LogIn,
   KeySquare,
   Film,
@@ -21,8 +31,9 @@ import {
   Baby,
   Library,
   LayoutGrid,
-} from "@gorth-com/primitive/cores/lucide"
-import type { User } from "@/utils/interface"
+} from "@gorth-com/primitive/cores/lucide";
+import { secondary, serviceSettingsNavigation, tertiary } from "@/utils/settings-navigation";
+import type { User } from "@/modules/utils/interface"
 
 export const mainPublicPrefixes = [
   "/feed/video",
@@ -90,18 +101,6 @@ export const visitor: User = {
   username: null,
 }
 
-export const navDropdown = [
-  {
-    title: "Account",
-    url: "/account",
-    icon: BadgeCheck,
-  },
-  {
-    title: "Settings",
-    url: "/setting",
-    icon: Bolt,
-  },
-]
 
 export const navShortcut = [
   {
@@ -231,13 +230,13 @@ export const mainSidebar = {
     },
     {
       title: "Playlists",
-      url: "/feed/playlist",
+      url: "/feed/playlists",
       icon: ListVideo,
       isActive: true,
     },
     {
       title: "Watch later",
-      url: "/saved",
+      url: "/playlist?list=save",
       icon: Clock,
       isActive: true,
     },
@@ -295,7 +294,7 @@ export const mainSidebar = {
     },
   ],
   navShortcut,
-  navDropdown,
+  navDropdown: tertiary,
   navSignal,
 }
 
@@ -347,3 +346,160 @@ export const mainFooter = {
     },
   ],
 }
+
+export const dashboardSidebar = {
+  brand: { name: appGlobal.name, logo: "/brand/sidebar.svg" },
+  navSecondary: secondary,
+  navDropdown: tertiary,
+  navSignal: [],
+  projects: [],
+};
+
+export const roleSidebars = {
+  user: { ...dashboardSidebar, navMain: [{ title: "Dashboard", url: "/user", icon: LayoutDashboard }] },
+  vice: { ...dashboardSidebar, navMain: [{ title: "Dashboard", url: "/vice", icon: LayoutDashboard }] },
+};
+
+export const adminSidebar = {
+  ...dashboardSidebar,
+  navMain: [
+    { title: "Administration", url: "/admin", icon: LayoutDashboard },
+    { title: "External origins", url: "/admin/external-origin", icon: Globe },
+    { title: "Services", url: "/admin/service", icon: Server },
+  ],
+};
+
+export const accountSidebar = {
+  ...dashboardSidebar,
+  navMain: [
+    {
+      title: "Home",
+      url: "/",
+      icon: Home,
+      isActive: true,
+    },
+    {
+      title: "Playground",
+      url: "#",
+      icon: SquareTerminal,
+      isActive: true,
+      items: [
+        {
+          title: "History",
+          url: "/feed/history",
+        },
+        {
+          title: "Starred",
+          url: "#",
+        },
+        {
+          title: "Settings",
+          url: "#",
+        },
+      ],
+    },
+    {
+      title: "Models",
+      url: "#",
+      icon: Bot,
+      items: [
+        {
+          title: "Genesis",
+          url: "#",
+        },
+        {
+          title: "Explorer",
+          url: "#",
+        },
+        {
+          title: "Quantum",
+          url: "#",
+        },
+      ],
+    },
+    {
+      title: "Documentation",
+      url: "#",
+      icon: BookOpen,
+      items: [
+        {
+          title: "Introduction",
+          url: "#",
+        },
+        {
+          title: "Get Started",
+          url: "#",
+        },
+        {
+          title: "Tutorials",
+          url: "#",
+        },
+        {
+          title: "Changelog",
+          url: "#",
+        },
+      ],
+    },
+    {
+      title: "Settings",
+      url: "#",
+      icon: Settings2,
+      items: [
+        {
+          title: "General",
+          url: "#",
+        },
+        {
+          title: "Team",
+          url: "#",
+        },
+        {
+          title: "Billing",
+          url: "#",
+        },
+        {
+          title: "Limits",
+          url: "#",
+        },
+      ],
+    },
+  ],
+  navSecondary: [
+    ...secondary,
+    {
+      title: "Support",
+      url: "#",
+      icon: LifeBuoy,
+    },
+    {
+      title: "Feedback",
+      url: "#",
+      icon: Send,
+    },
+  ],
+  projects: [
+    {
+      name: "Design Engineering",
+      url: "#",
+      icon: Frame,
+    },
+    {
+      name: "Sales & Marketing",
+      url: "#",
+      icon: PieChart,
+    },
+    {
+      name: "Setting",
+      url: "#",
+      icon: Map,
+    },
+  ],
+  navDropdown: tertiary,
+  navSignal: [],
+}
+
+
+export const settingsSidebar = {
+  ...dashboardSidebar,
+  navMain: [{ title: "General", url: "/settings", icon: Bolt }, ...serviceSettingsNavigation],
+};

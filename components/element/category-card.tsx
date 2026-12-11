@@ -19,6 +19,7 @@ export function CategoryCard({ category, items, index }: CategoryCardProps) {
       {items[0] ? (
         <Image
           src={items[0].video.thumbnail}
+          unoptimized={items[0].video.thumbnail.startsWith("https://")}
           alt=""
           fill
           className="object-cover transition duration-500 group-hover/catalog:scale-105"

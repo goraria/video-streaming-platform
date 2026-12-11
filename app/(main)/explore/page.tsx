@@ -1,45 +1,11 @@
 import Link from "next/link"
-import {
-  ArrowRight,
-  Music,
-  Newspaper,
-  Rocket,
-  SportShoe,
-} from "@gorth-com/primitive/cores/lucide"
+import { ArrowRight } from "@gorth-com/primitive/cores/lucide"
 import { Badge } from "@gorth-com/primitive/custom/badge"
 import { Button } from "@gorth-com/primitive/custom/button"
 import { Card, CardContent } from "@gorth-com/primitive/default/card"
+import { exploreCategoryCards as categories } from "@/utils/renderer"
 
-const categories = [
-  {
-    slug: "music",
-    name: "Music",
-    description: "Trending tracks, live sessions, and long-play playlists.",
-    icon: Music,
-    featured: "Coding Session Beats - 24/7 Relaxing Lo-Fi Chill",
-  },
-  {
-    slug: "gaming",
-    name: "Gaming",
-    description: "Gameplay, tournaments, reviews, and creator highlights.",
-    icon: Rocket,
-    featured: "Next-Gen Engine Open World Gameplay walkthrough",
-  },
-  {
-    slug: "news",
-    name: "News",
-    description: "Tech updates, global events, and editorial explainers.",
-    icon: Newspaper,
-    featured: "Global Technology Summit 2026 Keynote & AI Releases",
-  },
-  {
-    slug: "sport",
-    name: "Sports",
-    description: "Highlights, match analysis, and training content.",
-    icon: SportShoe,
-    featured: "Championship Finals Highlights - Epic last minute goals",
-  },
-]
+
 
 export default function ExplorePage() {
   return (

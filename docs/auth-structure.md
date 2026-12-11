@@ -12,7 +12,7 @@ Video runs one Next.js 16 application at the root (localhost:3031). Hono runs in
 - lib/auth: application configuration, native client/server instances, DAL and resource/event adapters.
 - utils/environment.ts: the only application environment reader. No dotenv, BFF secrets or retired server URLs.
 - public/assets: application logos. The original player/feature UI is preserved.
-- utils/caller.tsx and utils/fetcher.ts are byte-identical to the archived client files.
+- Browser queries use the Primitive fetcher. Server requests use the Structure requester and transport.
 
 Public content APIs live at /catalog/video/feed, /catalog/video/view/:id, /catalog/channel/handle/:handle, /catalog/search and /catalog/recommendation. Other domain CRUD APIs also use /catalog/<domain>, avoiding collisions with /video, /channel, /playlist and /search pages. Every protected route explicitly invokes requireAuth(). Shared services forward directly from their fixed configured origins; there is no retired Video server, HMAC RPC or browser access-token cookie fallback.
 
@@ -34,7 +34,7 @@ Verified SSO backchannel events independently record durable revocation receipts
 
 ## Environment
 
-Use the root .env.example. NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_AUTH_URL, NEXT_OAUTH_CLIENT_ID, NEXT_OAUTH_AUDIENCE, NEXT_SESSION_SECRET (at least 32 random bytes) and DATABASE_URL are required. Seven NEXT_OAUTH_*_AUDIENCE values are optional for unused services. NEXT_SESSION_MAX_AGE_SECONDS is limited to 120–2592000. No secret file was manually read, copied or modified; Next loads env normally for the authorized migration.
+Use the root .env.example. NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_AUTH_URL, NEXT_OAUTH_CLIENT_ID, NEXT_SESSION_SECRET (at least 32 random bytes) and DATABASE_URL are required. Configure platform service resources in `/admin/service`. NEXT_SESSION_MAX_AGE_SECONDS is limited to 120–2592000. No secret file was manually read, copied or modified; Next loads env normally for the authorized migration.
 
 ## Migration and verification (2026-10-11)
 

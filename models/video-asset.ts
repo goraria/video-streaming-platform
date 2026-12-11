@@ -1,13 +1,14 @@
 import "server-only"
-import { sql } from "drizzle-orm"
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm"
 import { getDatabase } from "@/database"
-import { rawCheckVideoAccess, rawVideoRows, rawVideoError, rawEnqueueVideoEvent, type VideoActor } from "@/models/index"
+import { rawCheckVideoAccess, rawVideoRows, rawVideoSelection, rawVideoError, rawEnqueueVideoEvent, type VideoActor } from "@/models/index"
 import { hlsInput } from "@/schemas/gorbox"
-import { hlsOrigins } from "@/utils/environment"
+import { rawRequireExternalHttpsUrl } from "@/services/external-origin"
+import { fetchExternalHttps } from "@gorth-com/principle/modules/http/external-https"
 import { parseHlsUrl, probeHls } from "@/utils/hls"
 import { createCrudRepository, crudKey, type CrudActor, type CrudListOptions, value } from "@/database/crud"
 import { requireVideoManager } from "@/database/access"
-import { videoAssetsTable } from "@/database/schema"
+import { videoAssetsTable, videosTable } from "@/database/schema"
 
 export async function rawAttachStudioHls(
   actor: VideoActor,
@@ -21,32 +22,32 @@ export async function rawAttachStudioHls(
   const [saved] = p.url
     ? []
     : await rawVideoRows<{ url: string }>(
-        sql`SELECT url FROM video_asset WHERE video_id=${id}::uuid AND url IS NOT NULL ORDER BY updated_at DESC,id DESC LIMIT 1`
+        getDatabase().select({url:videoAssetsTable.url}).from(videoAssetsTable)
+          .where(and(eq(videoAssetsTable.videoId,id),isNotNull(videoAssetsTable.url)))
+          .orderBy(desc(videoAssetsTable.updatedAt),desc(videoAssetsTable.id)).limit(1)
       )
   let url: string
   try {
-    url = parseHlsUrl(p.url ?? saved?.url ?? "", hlsOrigins)
+    url = parseHlsUrl(p.url ?? saved?.url ?? "")
+    await rawRequireExternalHttpsUrl(url)
   } catch {
     rawVideoError(400, "hls_origin_not_allowed")
   }
   try {
-    await probeHls(url)
+    await probeHls(url, fetchExternalHttps)
   } catch {
     rawVideoError(422, "hls_validation_failed")
   }
   return getDatabase().transaction(async (tx) => {
     await rawCheckVideoAccess(id, actor, true, tx)
     const [updated] = await rawVideoRows(
-      sql`UPDATE video SET status='ready',visibility='draft',published_at=NULL,duration=${p.duration},version=version+1,updated_at=now()
-      WHERE id=${id}::uuid AND version=${p.version} AND media_asset_id IS NULL RETURNING *`,
-      tx
+      tx.update(videosTable).set({status:"ready",visibility:"draft",publishedAt:null,duration:p.duration,version:sql`${videosTable.version}+1`,updatedAt:sql`now()`})
+        .where(and(eq(videosTable.id,id),eq(videosTable.version,p.version),isNull(videosTable.mediaAssetId))).returning(rawVideoSelection(videosTable))
     )
     if (!updated) rawVideoError(409, "version_conflict")
-    await tx.execute(
-      sql`UPDATE video_asset SET status='errored',updated_at=now() WHERE video_id=${id}::uuid AND metadata->>'source'='external-hls'`
-    )
-    await tx.execute(sql`INSERT INTO video_asset(video_id,provider,url,status,metadata,duration)
-      VALUES(${id}::uuid,'media',${url},'ready','{"source":"external-hls"}'::jsonb,${p.duration})`)
+    await tx.update(videoAssetsTable).set({status:"errored",updatedAt:sql`now()`})
+      .where(and(eq(videoAssetsTable.videoId,id),sql`${videoAssetsTable.metadata}->>'source'='external-hls'`))
+    await tx.insert(videoAssetsTable).values({videoId:id,provider:"media",url,status:"ready",metadata:{source:"external-hls"},duration:p.duration})
     await rawEnqueueVideoEvent(tx, id, "publish", Number(updated.version))
     return { data: updated }
   })
@@ -54,12 +55,27 @@ export async function rawAttachStudioHls(
 export async function rawGetStoredHls(id: string) {
   const [asset] = await rawVideoRows<{
     url: string
-  }>(sql`SELECT url FROM video_asset WHERE video_id=${id}::uuid AND status='ready'
-    AND metadata->>'source'='external-hls' ORDER BY updated_at DESC,id DESC LIMIT 1`)
-  if (!asset) rawVideoError(409, "video_not_ready")
+  }>(getDatabase().select({url:videoAssetsTable.url}).from(videoAssetsTable).where(and(eq(videoAssetsTable.videoId,id),eq(videoAssetsTable.status,"ready"),
+    sql`nullif(btrim(${videoAssetsTable.url}), '') is not null`,sql`${videoAssetsTable.metadata}->>'source'='external-hls'`))
+    .orderBy(desc(videoAssetsTable.updatedAt),desc(videoAssetsTable.id)).limit(1))
+  if (asset) return storedHlsDelivery(asset.url)
+
+  // The Media migration retired the provider but preserved its original URL.
+  // Recover only explicitly retired HLS sources for videos already eligible for delivery.
+  const [legacy] = await rawVideoRows<{ url: string }>(
+    getDatabase().select({url:videoAssetsTable.url}).from(videoAssetsTable).where(and(eq(videoAssetsTable.videoId,id),eq(videoAssetsTable.status,"errored"),
+      eq(videoAssetsTable.errorCode,"media_reupload_required"),sql`split_part(${videoAssetsTable.url},'?',1) ~* '[.]m3u8$'`))
+      .orderBy(desc(videoAssetsTable.updatedAt),desc(videoAssetsTable.id)).limit(1)
+  )
+  if (!legacy) rawVideoError(409, "video_not_ready")
+  return storedHlsDelivery(legacy.url)
+}
+
+async function storedHlsDelivery(source: string) {
   let url: string
   try {
-    url = parseHlsUrl(asset.url, hlsOrigins)
+    url = parseHlsUrl(source)
+    await rawRequireExternalHttpsUrl(url)
   } catch {
     rawVideoError(503, "hls_origin_not_allowed")
   }

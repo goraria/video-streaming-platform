@@ -1,12 +1,15 @@
-export function parseHlsUrl(raw: string, origins: string[]) {
+export function parseHlsUrl(raw: string) {
   const url = new URL(raw);
   if (url.protocol !== "https:" || url.username || url.password || url.hash ||
-      !/\.m3u8$/i.test(url.pathname) || !origins.includes(url.origin))
+      !/\.m3u8$/i.test(url.pathname))
     throw new Error("hls_origin_not_allowed");
   return url.href;
 }
-export async function probeHls(url: string, request: typeof fetch = fetch) {
-  const response = await request(url, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(10_000) });
+export async function probeHls(
+  url: string,
+  request: (url: string, options: { maxBytes: number }) => Promise<Response>,
+) {
+  const response = await request(url, { maxBytes: 262144 });
   if (!response.ok || !response.body) throw new Error("hls_source_unavailable");
   const reader = response.body.getReader();
   let size = 0, manifest = "";

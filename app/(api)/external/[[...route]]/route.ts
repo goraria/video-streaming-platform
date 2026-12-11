@@ -6,26 +6,20 @@ import { actForwardPlatform } from "@/controllers/platform"
 import { internalRoutes } from "@/routes/internal"
 import { publicVideoResourceRoutes } from "@/routes/public-resource"
 import { metadataRoutes } from "@/routes/shared"
+import { serviceHealthRoutes } from "@/routes/service-health"
 
 const router = new Hono()
 router.use(http)
 router.onError(httpError)
 router.notFound(httpNotFound)
 router.use(httpMethods(router))
+router.route("/", serviceHealthRoutes)
 router.route("/external", metadataRoutes)
 router.route("/external", internalRoutes)
 router.route("/external/resource/view/video", publicVideoResourceRoutes)
 router.on(
   ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
-  [
-    "/external/resource/*",
-    "/external/discovery/*",
-    "/external/notification/*",
-    "/external/payment/*",
-    "/external/billing/*",
-    "/external/media/*",
-    "/external/insight/*",
-  ],
+  "/external/:endpoint/*",
   requireAppSession(),
   actForwardPlatform
 )

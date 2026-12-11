@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreateCommentReport as createCommentReportServices,
   rawDeleteCommentReportManagement as deleteCommentReportServices,
@@ -13,7 +12,7 @@ import {
   resolveActor,
 } from "@/utils/controller"
 
-export async function actListCommentReports(context: Context<ApiEnv>) {
+export async function actListCommentReports(context: Event) {
   try {
     return context.json(
       await listCommentReportsServices(await resolveActor(context), {
@@ -27,7 +26,7 @@ export async function actListCommentReports(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetCommentReport(context: Context<ApiEnv>) {
+export async function actGetCommentReport(context: Event) {
   try {
     return context.json(
       {
@@ -43,7 +42,7 @@ export async function actGetCommentReport(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreateCommentReport(context: Context<ApiEnv>) {
+export async function actCreateCommentReport(context: Event) {
   try {
     return context.json(
       {
@@ -59,7 +58,7 @@ export async function actCreateCommentReport(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdateCommentReport(context: Context<ApiEnv>) {
+export async function actUpdateCommentReport(context: Event) {
   try {
     return context.json(
       {
@@ -76,7 +75,7 @@ export async function actUpdateCommentReport(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeleteCommentReport(context: Context<ApiEnv>) {
+export async function actDeleteCommentReport(context: Event) {
   try {
     return context.json(
       {

@@ -1,3 +1,5 @@
-import PlaylistsPage from "@/features/feed/playlists"
+import { redirect } from "next/navigation"
 
-export default PlaylistsPage
+export default function Page() {
+  redirect("/feed/playlists")
+}

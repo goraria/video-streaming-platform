@@ -1,5 +1,4 @@
-import type { Context } from "hono"
-import type { ApiEnv } from "@/utils/interface"
+import type { Event } from "@/modules/utils/interface"
 import {
   rawCreateUserManagement as createUserServices,
   rawDeleteUser as deleteUserServices,
@@ -14,7 +13,7 @@ import {
   resolveActor,
 } from "@/utils/controller"
 
-export async function actListUsers(context: Context<ApiEnv>) {
+export async function actListUsers(context: Event) {
   try {
     return context.json(
       await listUsersServices(await resolveActor(context), {
@@ -28,7 +27,7 @@ export async function actListUsers(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetCurrentUser(context: Context<ApiEnv>) {
+export async function actGetCurrentUser(context: Event) {
   try {
     const auth = context.get("auth")
     const user = await getUserByExternalIdServices(auth.user.id)
@@ -40,7 +39,7 @@ export async function actGetCurrentUser(context: Context<ApiEnv>) {
   }
 }
 
-export async function actGetUser(context: Context<ApiEnv>) {
+export async function actGetUser(context: Event) {
   try {
     return context.json(
       {
@@ -56,7 +55,7 @@ export async function actGetUser(context: Context<ApiEnv>) {
   }
 }
 
-export async function actCreateUser(context: Context<ApiEnv>) {
+export async function actCreateUser(context: Event) {
   try {
     return context.json(
       {
@@ -72,7 +71,7 @@ export async function actCreateUser(context: Context<ApiEnv>) {
   }
 }
 
-export async function actUpdateUser(context: Context<ApiEnv>) {
+export async function actUpdateUser(context: Event) {
   try {
     return context.json(
       {
@@ -89,7 +88,7 @@ export async function actUpdateUser(context: Context<ApiEnv>) {
   }
 }
 
-export async function actDeleteUser(context: Context<ApiEnv>) {
+export async function actDeleteUser(context: Event) {
   try {
     return context.json(
       {

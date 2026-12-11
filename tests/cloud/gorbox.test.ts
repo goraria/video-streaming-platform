@@ -1,5 +1,6 @@
 import { beforeAll, afterAll, expect, it, vi } from "vitest"
-import { sql } from "drizzle-orm"
+import { sql, type SQL } from "drizzle-orm"
+import { formatVideoValue } from "@/utils/video-formatter"
 const upstream = vi.hoisted(() => ({
   resourceId: "",
   owner: "",
@@ -41,7 +42,7 @@ vi.mock("@/services/gorbox-platform", () => ({
   ),
 }))
 import { getDatabase } from "@/database"
-import { rawVideoRows, rawCheckVideoAccess, rawCheckVideoChannel, rawVideoAccess } from "@/models/index"
+import { rawCheckVideoAccess, rawCheckVideoChannel, rawVideoAccess } from "@/models/index"
 import {
   rawCreateVideoChannel,
   rawCreateStudioVideo,
@@ -80,6 +81,10 @@ const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()],
   editor = actors[2]!
 let channelId: string, videoId: string
 const db = getDatabase()
+// Cloud fixture setup/assertions may execute SQL; production models accept only builders.
+async function rawVideoRows<T=Record<string,unknown>>(query:SQL):Promise<T[]> {
+  return formatVideoValue(Array.from(await db.execute(query))) as T[]
+}
 async function current() {
   return (
     await rawVideoRows<{ version: number; visibility: string }>(

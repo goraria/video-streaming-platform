@@ -8,25 +8,15 @@ import { cn } from "@gorth-com/primitive/cores/cn"
 import { NavIdentity } from "@gorth-com/primitive/dashboard/nav-user"
 import { Badge } from "@gorth-com/primitive/custom/badge"
 import { Button } from "@gorth-com/primitive/custom/button"
-import {
-  Copy,
-  ListPlus,
-  ExternalLink,
-  Globe,
-  ListVideo,
-  Lock,
-  MoreVertical,
-  Pencil,
-  Play,
-  Plus,
-  Trash2,
-} from "@gorth-com/primitive/cores/lucide"
+import { Copy, ListPlus, ExternalLink, ListVideo, MoreVertical, Pencil, Play, Plus, Trash2 } from "@gorth-com/primitive/cores/lucide"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@gorth-com/primitive/custom/dropdown"
+import { PlaylistVisibilityIcon as VisibilityIcon } from "@/utils/renderer"
+
 
 export type PlaylistVisibility = "Private" | "Unlisted" | "Public"
 
@@ -43,7 +33,7 @@ export interface PlaylistCardData {
   id: string
   title: string
   description?: string
-  count: number
+  count?: number
   visibility?: PlaylistVisibility
   updatedAt?: string
   thumbnails?: string[]
@@ -62,29 +52,14 @@ export interface PlaylistCardProps extends Omit<
 > {
   playlist: PlaylistCardData
   showActions?: boolean
+  href?: string
 }
 
-function VisibilityIcon({
-  visibility,
-  className,
-}: {
-  visibility: PlaylistVisibility
-  className?: string
-}) {
-  if (visibility === "Private") {
-    return <Lock className={cn("size-3.5", className)} />
-  }
-
-  if (visibility === "Public") {
-    return <Globe className={cn("size-3.5", className)} />
-  }
-
-  return <ListVideo className={cn("size-3.5", className)} />
-}
 
 export function PlaylistCard({
   playlist,
   showActions = true,
+  href,
   className,
   ...props
 }: PlaylistCardProps) {
@@ -104,10 +79,11 @@ export function PlaylistCard({
     videos = [],
   } = playlist
 
-  const cover = thumbnails[0] ?? "/assets/logo/icon.png"
-  const firstVideoId = videos[0]?.id ?? "1001"
-  const playHref = `/watch?id=${firstVideoId}&list=${id}`
-  const playlistHref = `/playlist?list=${id}`
+  const cover = thumbnails[0] ?? "/logo/icon.png"
+  const playlistHref = href ?? `/playlist?list=${id}`
+  const playHref = videos[0]
+    ? `/watch?id=${videos[0].id}&list=${id}`
+    : playlistHref
 
   function copyPlaylistLink() {
     void navigator.clipboard.writeText(
@@ -145,7 +121,7 @@ export function PlaylistCard({
               // className="gap-1 border-0 bg-black/80 text-[10px] text-white"
             >
               <Icon className="size-3.5" />
-              {count} videos
+              {count === undefined ? "Playlist" : `${count} videos`}
             </Badge>
             <Badge>
               <VisibilityIcon visibility={visibility} className="size-3" />
@@ -165,8 +141,8 @@ export function PlaylistCard({
         <div className="min-w-0 flex-1">
           <NavIdentity
             user={{ name: title, avatar: channel.avatar ?? abstrAvatar.src }}
-            description={channel.name}
-            url={`/channel/${channel.handle ?? "gorth"}`}
+            description={href ? playlist.description : channel.name}
+            url={href ? undefined : `/channel/${channel.handle ?? "gorth"}`}
             href={playHref}
             hover
           />
