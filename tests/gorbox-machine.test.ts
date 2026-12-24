@@ -37,6 +37,7 @@ async function token(override: Record<string, unknown> = {}, typ = "at+jwt") {
     iss: "https://gorbox-auth.example.test/auth",
     aud: "https://gorbox-machine.example.test",
     sub: "confidential-video",
+    azp: "confidential-video",
     client_id: "confidential-video",
     scope: "video:dispatch",
     iat: now,

@@ -1,4 +1,8 @@
 import {
+  CircleUserRound,
+  Compass,
+  Ellipsis,
+  GalleryVerticalEnd,
   Bolt,
   BookOpen,
   Bot,
@@ -32,6 +36,7 @@ import {
   Library,
   LayoutGrid,
 } from "@gorth-com/primitive/cores/lucide";
+import type { NavMainItem } from "@gorth-com/primitive/utils/interface";
 import { secondary, serviceSettingsNavigation, tertiary } from "@/utils/settings-navigation";
 import type { User } from "@/modules/utils/interface"
 
@@ -160,6 +165,12 @@ export const navSignal = [
   },
 ]
 
+export const headerNavigation = [
+  { title: "Your videos", url: "/studio", icon: SquareUser, isActive: true },
+  { title: "Support", url: "#", icon: LifeBuoy },
+  { title: "Feedback", url: "#", icon: Send },
+]
+
 export const mainSidebar = {
   user: visitor,
   route: "/",
@@ -168,131 +179,45 @@ export const mainSidebar = {
     name: appGlobal.name,
     logo: "/brand/sidebar.svg",
   },
-  // teams: [
-  //   {
-  //     name: "Gorth Inc.",
-  //     logo: GalleryVerticalEnd,
-  //     plan: "Enterprise",
-  //   },
-  //   {
-  //     name: "Goraria Corp.",
-  //     logo: AudioWaveform,
-  //     plan: "Startup",
-  //   },
-  //   {
-  //     name: "Waddles Corp.",
-  //     logo: Command,
-  //     plan: "Free",
-  //   },
-  // ],
   navMain: [
+    { title: "Home", url: "/feed/video", icon: Home },
+    { title: "Shorts", url: "/feed/short", icon: Clapperboard },
     {
-      title: "Home",
-      url: "/feed/video",
-      icon: Home,
-      isActive: true,
-    },
-    {
-      title: "Shorts",
-      url: "/feed/short",
-      icon: Clapperboard,
-      isActive: true,
-    },
-    {
-      title: "Creator studio",
-      url: "/studio",
-      icon: SquareUser,
-      isActive: true,
-    },
-    {
-      title: "History",
-      url: "/feed/history",
-      icon: History,
-      isActive: true,
+      title: "You",
+      url: "#",
+      icon: CircleUserRound,
       items: [
-        {
-          title: "General",
-          url: "/feed/history",
-        },
-        {
-          title: "Team",
-          url: "#",
-        },
-        {
-          title: "Billing",
-          url: "#",
-        },
-        {
-          title: "Limits",
-          url: "#",
-        },
+        { title: "History", url: "/feed/history", icon: History },
+        { title: "Playlists", url: "/feed/playlists", icon: ListVideo },
+        { title: "Watch later", url: "/playlist?list=save", icon: Clock },
+        { title: "Liked videos", url: "/playlist?list=like", icon: ThumbsUp },
+        { title: "Downloads", url: "/feed/download", icon: Download },
+        { title: "Creator studio", url: "/studio", icon: SquareUser },
       ],
     },
     {
-      title: "Playlists",
-      url: "/feed/playlists",
-      icon: ListVideo,
-      isActive: true,
-    },
-    {
-      title: "Watch later",
-      url: "/playlist?list=save",
-      icon: Clock,
-      isActive: true,
-    },
-    {
-      title: "Liked videos",
-      url: "/playlist?list=like",
-      icon: ThumbsUp,
-      isActive: true,
-    },
-    {
-      title: "Downloads",
-      url: "/feed/download",
-      icon: Download,
-      isActive: true,
-    },
-  ],
-  navSecondary: [
-    {
-      title: "Your videos",
-      url: "/studio",
-      icon: SquareUser,
-      isActive: true,
-    },
-    {
-      title: "Support",
+      title: "Subscriptions",
       url: "#",
-      icon: LifeBuoy,
+      icon: GalleryVerticalEnd,
+      items: [{ title: "Explore", url: "/explore", icon: Compass }],
     },
     {
-      title: "Feedback",
+      title: "More",
       url: "#",
-      icon: Send,
+      icon: Ellipsis,
+      items: [
+        ...navShortcut.filter(({ url }) =>
+          ["/feed/movie", "/feed/series", "/feed/kid"].includes(url),
+        ),
+        { title: "Music", url: "/explore/music", icon: Music },
+        { title: "Gaming", url: "/explore/gaming", icon: Rocket },
+        { title: "News", url: "/explore/news", icon: Newspaper },
+        { title: "Sports", url: "/explore/sport", icon: SportShoe },
+      ],
     },
-  ],
-  projects: [
-    {
-      name: "Music",
-      url: "/explore/music",
-      icon: Music,
-    },
-    {
-      name: "Gaming",
-      url: "/explore/gaming",
-      icon: Rocket,
-    },
-    {
-      name: "News",
-      url: "/explore/news",
-      icon: Newspaper,
-    },
-    {
-      name: "Sports",
-      url: "/explore/sport",
-      icon: SportShoe,
-    },
-  ],
+  ] satisfies NavMainItem[],
+  navSecondary: [],
+  projects: [],
   navShortcut,
   navDropdown: tertiary,
   navSignal,

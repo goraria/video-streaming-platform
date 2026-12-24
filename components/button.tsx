@@ -348,7 +348,7 @@ export function MoreInfoButton({ channel }: { channel?: string }) {
             <Share className="size-4" />
             Share channel
           </Button>
-          <Button variant="danger">
+          <Button intent="danger">
             <Flag className="size-4" />
             Report user
           </Button>

@@ -23,7 +23,7 @@ import { Header as PrimitiveHeader } from "@gorth-com/primitive/layouts/header"
 
 import { useAuth } from "@/hooks/use-auth"
 import { useUser } from "@/hooks/use-user"
-import { mainSidebar, visitor } from "@/utils/constant"
+import { headerNavigation, mainSidebar, visitor } from "@/utils/constant"
 import { useSearchQuery, type SearchResult } from "@/queries/search"
 
 interface HeaderProps {
@@ -143,7 +143,7 @@ function DashboardHeader({
       nav={{
         main: mainSidebar.navDropdown,
         secondary: mainSidebar.navSignal,
-        navigation: mainSidebar.navSecondary,
+        navigation: headerNavigation,
       }}
       right={
         searching ? (

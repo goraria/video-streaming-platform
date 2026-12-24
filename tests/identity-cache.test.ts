@@ -12,6 +12,7 @@ const fixture = vi.hoisted(() => ({
   discovery: vi.fn(),
 }))
 vi.mock("@/utils/environment", () => ({
+  oauthClientId: "test-client",
   oauthCookiePrefix: "gorth",
   authUrl: "https://sso.example.test",
   appUrl: "https://chat-api.example.test",
@@ -147,7 +148,7 @@ it("still verifies JWT audience/scopes and persistent revocation on cached API r
     scope = "video:read video:write",
     expires = "5m"
   ) =>
-    new SignJWT({ sid: "central-sid", scope })
+    new SignJWT({ azp: "test-client", sid: "central-sid", scope })
       .setProtectedHeader({ alg: "RS256", kid: jwk.kid, typ: "at+jwt" })
       .setIssuer(issuer)
       .setAudience(aud)
@@ -204,7 +205,7 @@ it("uses the authoritative Hono session identity without a second UserInfo call 
   vi.spyOn(globalThis, "fetch").mockResolvedValue(
     Response.json({ keys: [jwk] })
   )
-  const token = await new SignJWT({ sid: "central-sid", scope: "video:write" })
+  const token = await new SignJWT({ azp: "test-client", sid: "central-sid", scope: "video:write" })
     .setProtectedHeader({ alg: "RS256", kid: jwk.kid, typ: "at+jwt" })
     .setIssuer(issuer)
     .setAudience(audience)
@@ -234,6 +235,7 @@ it("uses the authoritative Hono session identity without a second UserInfo call 
     credentials: {
       subject: "sso-subject",
       nonce: "n".repeat(43),
+      audiences: [audience],
       accessToken: token,
       accessExpiresAt: Date.now() + 300_000,
     },

@@ -9,6 +9,7 @@ import {
 } from "better-auth/oauth2"
 
 import {
+  oauthClientId,
   oauthReadScope,
   oauthWriteScope,
   appUrl,
@@ -111,18 +112,19 @@ export async function rawVerifySsoAccessTokenRequest(
       audience: getExpectedAudience(),
       typ: "at+jwt",
       algorithms: ["RS256", "ES256", "EdDSA"],
-      requiredClaims: ["iss", "aud", "sub", "iat", "exp"],
+      requiredClaims: ["iss", "aud", "sub", "iat", "exp", "azp"],
     },
     requiredScopes,
     dpop: { replayStore: databaseDpopReplayStore },
   })
   if (
+    typeof claims.azp !== "string" || !claims.azp.trim() ||
     typeof claims.sub !== "string" ||
     !claims.sub ||
     (claims.sid !== undefined && typeof claims.sid !== "string")
   )
     throw new AuthError("rejected")
-  if (options.session && claims.sid !== options.session.sid)
+  if (options.session && (claims.sid !== options.session.sid || claims.azp !== oauthClientId))
     throw new AuthError("rejected")
   if (
     await rawIsSsoSessionRevoked({

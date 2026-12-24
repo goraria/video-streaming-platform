@@ -157,7 +157,7 @@ export function InfoPage({ detail }: { detail: TitleDetail }) {
                   <Badge variant="default">Featured</Badge>
                 ) : null}
                 {detail.isPremium ? (
-                  <Badge variant="warning">Premium</Badge>
+                  <Badge variant="label" intent="warning">Premium</Badge>
                 ) : null}
                 <Badge variant="secondary">
                   {detail.kind === "movie" ? "Movie" : "Series"}

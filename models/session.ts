@@ -103,9 +103,10 @@ export async function rawReadAppCredentials(
         audience: new URL(appUrl).origin,
         typ: "at+jwt",
         algorithms: ["RS256", "ES256", "EdDSA"],
-        requiredClaims: ["iss", "aud", "sub", "iat", "exp"],
+        requiredClaims: ["iss", "aud", "sub", "iat", "exp", "azp"],
       },
     })
+    if (claims.azp !== config.clientId) throw new AuthError("rejected")
     assertTokenContinuity(claims, identity)
     if (fresh || identity.user.syncedAt.getTime() <= Date.now() - 120_000) {
       stage = "sso-userinfo"
@@ -141,7 +142,8 @@ export async function rawReadAppCredentials(
       }))
     )
       return null
-    return { ...identity, credentials: { accessToken: token.accessToken } }
+    const audiences = Array.isArray(claims.aud) ? claims.aud : claims.aud ? [claims.aud] : []
+    return { ...identity, credentials: { accessToken: token.accessToken, audiences } }
   } catch (error) {
     logAuthFailure(error, stage)
     throw error

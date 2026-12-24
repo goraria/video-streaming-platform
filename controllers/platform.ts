@@ -55,6 +55,10 @@ export async function actForwardPlatform(context: Context<SessionEnv>) {
     const value = context.req.header(name)
     if (value) headers.set(name, value)
   }
+  if (!context.get("credentials").credentials.audiences.includes(base.origin)) {
+    const error = resource?.canAuthorize ? "reauthorization_required" : "service_access_unavailable"
+    return context.json({ error }, 403)
+  }
   headers.set(
     "authorization",
     `Bearer ${context.get("credentials").credentials.accessToken}`

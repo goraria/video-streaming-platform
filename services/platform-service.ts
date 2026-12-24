@@ -1,4 +1,5 @@
 import "server-only";
+import { logAuthFailure } from "@gorth-com/structure/modules/auth/server/diagnostics";
 import { HTTPException } from "hono/http-exception";
 import { parseDirectoryOrigin } from "@gorth-com/principle/utils/formatter";
 import { createSsoDirectoryClient } from "@gorth-com/structure/modules/auth/server/sso-directory";
@@ -30,7 +31,7 @@ function readResources(client: ReturnType<typeof directory>) {
     Object.entries(services).map(([key, entry]) => ({
       key,
       identifier: entry.audience,
-      clientBindings: entry.clientBindings,
+      canAuthorize: userServices.has(key) && entry.clientBindings?.[oauthClientId] === "video",
       origin: entry.origin,
       environment,
     })),
@@ -64,17 +65,27 @@ export async function resolvePlatformResource(endpoint: string) {
   }
   if (!entry) return undefined;
   if (!entry.enabled || entry.deletedAt) return null;
-  return (await listPlatformResources()).find(({ identifier }) => identifier === entry.resourceIdentifier) ?? null;
+  return (await listPlatformRegistrations()).find(({ identifier }) => identifier === entry.resourceIdentifier) ?? null;
 }
 
-export async function listOAuthPlatformResources() {
-  const configured = await rawListEnabledPlatformServiceIdentifiers();
-  if (configured.length === 0) return [];
-  const identifiers = new Set(configured.map(({ identifier }) => identifier));
-  return [...new Set((await listPlatformRegistrations())
-    .filter(({ identifier, clientBindings }) =>
-      identifiers.has(identifier) && Object.hasOwn(clientBindings ?? {}, oauthClientId))
-    .map(({ identifier }) => identifier))].sort();
+// Only user-facing integrations belong in the interactive grant. Workers
+// obtain their own audience via client_credentials.
+const userServices = new Set(["media", "resource"]);
+
+export async function listOAuthPlatformResources(): Promise<string[]> {
+  try {
+    const configured = await rawListEnabledPlatformServiceIdentifiers();
+    if (!configured.length) return [];
+    const enabled = new Set(configured.map(({ identifier }) => identifier));
+    const resources = (await listPlatformRegistrations())
+      .filter(({ identifier, canAuthorize }) => canAuthorize && enabled.has(identifier))
+      .map(({ identifier }) => identifier);
+    return [...new Set(resources)].sort();
+  } catch (error) {
+    // Directory or optional platform data must not block app-only sign-in.
+    logAuthFailure(error, "sign-in-platform-resources");
+    return [];
+  }
 }
 
 export async function resolvePlatformOrigin(endpoint: string) {

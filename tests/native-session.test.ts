@@ -75,6 +75,7 @@ beforeEach(() => {
     accessToken: "server-only-access-token",
   })
   mocks.verify.mockResolvedValue({
+    azp: "chat",
     sub: "central-sub",
     sid: "central-sid",
   })
@@ -118,6 +119,7 @@ it("reads native sessions directly and keeps routine reads offline within freshn
 })
 it("cannot substitute another subject or SID from the refreshed provider account", async () => {
   mocks.verify.mockResolvedValue({
+    azp: "chat",
     sub: "another-user",
     sid: "central-sid",
   })
@@ -138,6 +140,7 @@ it("cannot substitute another subject or SID from the refreshed provider account
     )
     .mockReturnValueOnce(rows([{ id: "account-id" }]))
   mocks.verify.mockResolvedValue({
+    azp: "chat",
     sub: "central-sub",
     sid: "other-sid",
   })
@@ -176,4 +179,10 @@ it("does not discard the app session when a live SSO check is unavailable", asyn
     "provider unavailable"
   )
   expect(mocks.update).not.toHaveBeenCalled()
+})
+
+it("rejects a valid user grant issued to another OAuth client", async () => {
+  mocks.verify.mockResolvedValueOnce({ azp: "other", sub: "central-sub", sid: "central-sid" })
+  await expect(rawReadAppCredentials(incoming)).rejects.toThrow()
+  expect(mocks.userinfo).not.toHaveBeenCalled()
 })

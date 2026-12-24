@@ -167,14 +167,12 @@ export const authServer = {
   },
   async handler(request: Request) {
     const pathname = new URL(request.url).pathname.replace(/\/+$/, "");
-    if (request.method === "POST" && (pathname === "/auth/sign-in/social" || pathname === "/auth/sign-in/oauth2")) {
-      try {
-        const resources = await listOAuthPlatformResources();
+    if (request.method === "POST" && pathname === "/auth/sign-in/social") {
+      const resources = await listOAuthPlatformResources();
+      if (resources.length) {
         const key = JSON.stringify(resources);
         if (signInInstance?.key !== key) signInInstance = { key, auth: createAuth(resources) };
         return signInInstance.auth.handler(request);
-      } catch {
-        return Response.json({ error: "platform_configuration_unavailable" }, { status: 503 });
       }
     }
     return (instance ??= createAuth()).handler(request);
