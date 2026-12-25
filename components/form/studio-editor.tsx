@@ -1,5 +1,6 @@
 "use client"
 
+import { DatePickerInput } from "@/components/shared/date-picker"
 import { useId } from "react"
 import {
   useForm,
@@ -105,6 +106,17 @@ export function StudioEditorForm({
                           </option>
                         ))}
                       </NativeSelect>
+                    ) : definition.type === "date-time" ? (
+                      <DatePickerInput
+                        id={inputId}
+                        name={field.name}
+                        withTime
+                        required={definition.required}
+                        value={value}
+                        onValueChange={field.handleChange}
+                        onBlur={field.handleBlur}
+                        aria-invalid={invalid}
+                      />
                     ) : definition.type === "file" ? (
                       <Input
                         id={inputId}

@@ -6,7 +6,6 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@gorth-com/primit
 import { Header } from "@gorth-com/primitive/layouts/header";
 import { useAuth } from "@/hooks/use-auth";
 import { adminSidebar, roleSidebars } from "@/utils/constant";
-import { Server } from "@gorth-com/primitive/cores/lucide";
 import { usePlatformServices } from "@/queries/platform-service";
 import { platformServiceAdminPath } from "@/utils/platform-service";
 
@@ -22,11 +21,17 @@ export function RoleDashboardShell({
   const auth = useAuth();
   const services = usePlatformServices(role === "admin");
   const sidebar = role === "admin" ? adminSidebar : roleSidebars[role];
-  const navMain = role === "admin" ? [
-    ...sidebar.navMain,
-    ...(services.data ?? []).filter(({ enabled }) => enabled)
-      .map(({ name, endpoint }) => ({ title: name, url: platformServiceAdminPath(endpoint), icon: Server })),
-  ] : sidebar.navMain;
+  const navMain = sidebar.navMain.map((item) => item.url === "/admin/service"
+    ? {
+      ...item,
+      url: "#",
+      items: [
+        { title: "All services", url: "/admin/service" },
+        ...(services.data ?? []).filter(({ enabled }) => enabled)
+          .map(({ name, endpoint }) => ({ title: name, url: platformServiceAdminPath(endpoint) })),
+      ],
+    }
+    : item);
   const user = {
     name: auth.account?.name ?? "",
     email: auth.account?.email ?? "",

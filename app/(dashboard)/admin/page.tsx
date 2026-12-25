@@ -1,5 +1,7 @@
-import { redirect } from "next/navigation";
+import AdminOverview from "@/features/dashboard/admin/overview";
+
+export const metadata = { title: "Dashboard" };
 
 export default function Page() {
-  redirect("/admin/external-origin");
+  return <AdminOverview />;
 }

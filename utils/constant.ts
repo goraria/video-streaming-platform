@@ -288,9 +288,9 @@ export const roleSidebars = {
 export const adminSidebar = {
   ...dashboardSidebar,
   navMain: [
-    { title: "Administration", url: "/admin", icon: LayoutDashboard },
+    { title: "Dashboard", url: "/admin", icon: LayoutDashboard },
     { title: "External origins", url: "/admin/external-origin", icon: Globe },
-    { title: "Services", url: "/admin/service", icon: Server },
+    { title: "Service", url: "/admin/service", icon: Server },
   ],
 };
 

@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import type { z } from "@gorth-com/structure/cores/zod";
 import type { platformServiceInputSchema, platformServiceOrderSchema } from "@/schemas/platform-service";
 
 export type PlatformServiceInput = z.infer<typeof platformServiceInputSchema>;
@@ -16,5 +16,5 @@ export interface PlatformResource {
 }
 
 export function platformServiceAdminPath(endpoint: string) {
-  return `/admin/service?endpoint=${encodeURIComponent(endpoint)}`;
+  return `/admin/service/config/${encodeURIComponent(endpoint)}`;
 }

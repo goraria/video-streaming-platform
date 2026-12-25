@@ -356,7 +356,7 @@ export function VideoStudio() {
                 {
                   name: "at",
                   label: "Publish at",
-                  type: "datetime-local",
+                  type: "date-time",
                   required: true,
                 },
               ]}
